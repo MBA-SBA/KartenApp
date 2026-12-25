@@ -78,6 +78,8 @@ dialog h2{margin-top:0}
 .check{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:.95rem;color:var(--ink)}
 .check input{width:auto;min-height:0}
 .check[hidden]{display:none}
+.placebox{border:2px solid #b97a00;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:1.25rem;font-weight:700;text-align:center;color:var(--ink)}
+.placebox[hidden]{display:none}
 :focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 </style>
 </head>
@@ -517,6 +519,7 @@ function openEntryForm(entry, isNew) {
       <div style="max-width:110px"><label for="eSlot">Fach</label><input id="eSlot" type="number" min="1" step="1" inputmode="numeric" value="${esc(e.slot)}"></div>
     </div>
     <label class="check" id="autoRow" hidden><input type="checkbox" id="eAuto" ${e.placeManual ? '' : 'checked'}> Seite und Fach automatisch</label>
+    <div class="placebox" id="placeBox" hidden></div>
     <p class="muted" id="autoHint"></p>
     <p class="warn" id="slotHint"></p>
     ${state.binders.length ? '' : '<p class="muted">Noch kein Ordner angelegt – das geht im Reiter „Ordner“. Die Karte lässt sich später zuweisen.</p>'}
@@ -556,6 +559,8 @@ function readForm() {
   if (pl) { $('ePage').value = pl.page; $('eSlot').value = pl.slot; }
   else if ($('ePage').readOnly && !e.placeManual) { $('ePage').value = ''; $('eSlot').value = ''; }
   $('ePage').readOnly = $('eSlot').readOnly = !!pl;
+  $('placeBox').hidden = !pl;
+  if (pl) $('placeBox').textContent = `Einstecken: Seite ${pl.page} · Fach ${pl.slot}`;
   $('autoHint').textContent = !isAuto || e.placeManual ? '' : pl && ab.auto === 'free'
     ? 'Nächstes freies Fach in diesem Ordner.'
     : pl ? `Berechnet aus Nr. ${cardNo(e)} bei ${ab.pockets} Fächern je Seite; das Set beginnt auf Seite ${pl.start}.`
@@ -602,7 +607,7 @@ async function saveEntry() {
   await save();
   $('dlg').close();
   render();
-  toast(isNew ? '„' + e.name + '“ hinzugefügt' : 'Gespeichert');
+  toast((isNew ? '„' + e.name + '“ hinzugefügt' : 'Gespeichert') + (e.page && e.slot ? ` – Seite ${e.page}, Fach ${e.slot}` : ''));
 }
 async function deleteEntry() {
   const e = ui.form.e;
