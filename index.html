@@ -77,6 +77,7 @@ dialog h2{margin-top:0}
 .tile .badge{position:absolute;top:4px;right:4px;background:var(--ok);color:#fff;border-radius:10px;padding:1px 7px;font-size:.75rem;font-weight:700}
 .check{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:.95rem;color:var(--ink)}
 .check input{width:auto;min-height:0}
+.check[hidden]{display:none}
 :focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 </style>
 </head>
@@ -377,17 +378,100 @@ async function pickCard(id, lang) {
   try {
     const c = await api('/' + lang + '/cards/' + encodeURIComponent(id));
     const avail = Object.keys(VARIANTS).filter((k) => c.variants && c.variants[k]);
-    openEntryForm({
+    const entry = {
       id: uid(), cardId: c.id, lang, name: c.name, setId: c.set && c.set.id, setName: c.set && c.set.name,
       number: String(c.localId ?? ''), setTotal: c.set && c.set.cardCount && c.set.cardCount.official || null,
+      setCount: c.set && c.set.cardCount && c.set.cardCount.total || null,
       rarity: c.rarity || '', image: c.image || '', variantsAvail: avail,
       variant: avail.includes('normal') ? 'normal' : (avail[0] || 'normal'),
-      cond: 'NM', qty: 1, binderId: lastPlace.binderId, page: lastPlace.page, slot: '', note: '',
+      cond: 'NM', qty: 1, binderId: '', page: '', slot: '', note: '',
       manual: null, added: today(), priceDate: today(), ...pricesFromCard(c)
-    }, true);
+    };
+    entry.binderId = suggestBinder(entry);
+    if (entry.binderId === lastPlace.binderId) entry.page = lastPlace.page;
+    openEntryForm(entry, true);
   } catch (err) { toast('Karte konnte nicht geladen werden'); }
 }
 const lastPlace = { binderId: '', page: '' };
+
+/* ---------- Seite und Fach aus der Kartennummer ---------- */
+// Annahme: Karten liegen je Set nach Nummer, für fehlende Karten bleibt das Fach leer.
+function cardNo(e) { const t = normNo(e.number); return /^\d+$/.test(t) && +t > 0 ? +t : null; }
+function setKey(e) { const s = e.setId || e.setName; return s ? e.lang + '|' + s : null; }
+function setSize(e) {
+  const printed = parseInt(String(e.number || '').split('/')[1], 10) || 0;
+  return Math.max(e.setCount || 0, e.setTotal || 0, printed, cardNo(e) || 0);
+}
+function pagesOf(size, pockets) { return Math.max(1, Math.ceil(size / pockets)); }
+function nextStart(b, skipId) {
+  const ends = (b.sets || []).map((s) => s.start - 1 + pagesOf(s.size, b.pockets));
+  const used = state.entries.filter((x) => x.binderId === b.id && x.id !== skipId).map((x) => x.page || 0);
+  return Math.max(0, ...ends, ...used) + 1;
+}
+function isPromo(e) { return /promo/i.test(e.setName || ''); }
+// Promo-Ordner: Karte behält ihr Fach, neue Karten bekommen das erste freie
+function freePlace(b, e) {
+  const old = state.entries.find((x) => x.id === e.id);
+  if (old && old.binderId === b.id && old.page && old.slot && !old.placeManual) return { page: old.page, slot: old.slot };
+  const used = new Set(state.entries.filter((x) => x.binderId === b.id && x.id !== e.id && x.page && x.slot).map((x) => x.page + '/' + x.slot));
+  for (let i = 0; ; i++) {
+    const page = Math.floor(i / b.pockets) + 1, slot = i % b.pockets + 1;
+    if (!used.has(page + '/' + slot)) return { page, slot };
+  }
+}
+// Belegte Fächer: nach Nummer zählen ganze Seiten (reservierte Lücken), sonst nur besetzte Fächer
+function freeSlots(b) {
+  if (!b.size) return null;
+  const es = state.entries.filter((e) => e.binderId === b.id);
+  const used = b.auto === 'number' ? (nextStart(b) - 1) * b.pockets
+    : new Set(es.map((e) => e.page && e.slot ? e.page + '/' + e.slot : e.id)).size;
+  return b.size - used;
+}
+function freeText(b) {
+  const f = freeSlots(b);
+  if (f === null) return '';
+  return f < 0 ? ` · ${-f} Fächer zu wenig` : ` · noch ${f} von ${b.size} Fächern frei`;
+}
+// Vorschlag: Ordner, in dem das Set schon steckt; Promos in den Promo-Ordner
+function suggestBinder(e) {
+  if (isPromo(e)) { const f = state.binders.find((b) => b.auto === 'free'); if (f) return f.id; }
+  const same = state.binders.find((b) => b.auto === 'number' && (b.sets || []).some((s) => s.key === setKey(e)));
+  if (same) return same.id;
+  const last = state.binders.find((b) => b.id === lastPlace.binderId);
+  return last && last.auto !== 'free' ? last.id : '';
+}
+// Liefert { page, slot, start } oder null, wenn keine Berechnung möglich ist
+function autoPlace(b, e) {
+  if (b && b.auto === 'free') return freePlace(b, e);
+  if (isPromo(e)) return null; // Promo-Reihen würden sonst sehr viele Seiten reservieren
+  const n = cardNo(e), key = setKey(e);
+  if (!b || !b.auto || !n || !key) return null;
+  const s = (b.sets || []).find((x) => x.key === key), start = s ? s.start : nextStart(b, e.id);
+  return { page: start + Math.floor((n - 1) / b.pockets), slot: (n - 1) % b.pockets + 1, start };
+}
+// Merkt sich die Startseite des Sets und trägt Seite und Fach in den Eintrag ein
+function applyAuto(b, e) {
+  const pl = autoPlace(b, e);
+  if (!pl) return false;
+  if (b.auto === 'free') { e.page = pl.page; e.slot = pl.slot; return true; }
+  b.sets = b.sets || [];
+  const s = b.sets.find((x) => x.key === setKey(e));
+  if (s) s.size = Math.max(s.size, setSize(e));
+  else b.sets.push({ key: setKey(e), name: e.setName || e.setId, start: pl.start, size: setSize(e) });
+  e.page = pl.page; e.slot = pl.slot;
+  return true;
+}
+function pruneSets() {
+  for (const b of state.binders) {
+    if (b.sets) b.sets = b.sets.filter((s) => s.custom || state.entries.some((e) => e.binderId === b.id && !e.placeManual && setKey(e) === s.key));
+  }
+}
+function recalcBinder(b) {
+  const es = state.entries.filter((e) => e.binderId === b.id && !e.placeManual && (b.auto === 'free' || (cardNo(e) && setKey(e) && !isPromo(e))));
+  es.forEach((e) => { e.page = ''; e.slot = ''; });
+  es.forEach((e) => applyAuto(b, e));
+  return es.length;
+}
 
 /* ---------- Formular für einen Eintrag ---------- */
 function binderName(id) { const b = state.binders.find((x) => x.id === id); return b ? b.name : ''; }
@@ -432,6 +516,8 @@ function openEntryForm(entry, isNew) {
       <div style="max-width:110px"><label for="ePage">Seite</label><input id="ePage" type="number" min="1" step="1" inputmode="numeric" value="${esc(e.page)}"></div>
       <div style="max-width:110px"><label for="eSlot">Fach</label><input id="eSlot" type="number" min="1" step="1" inputmode="numeric" value="${esc(e.slot)}"></div>
     </div>
+    <label class="check" id="autoRow" hidden><input type="checkbox" id="eAuto" ${e.placeManual ? '' : 'checked'}> Seite und Fach automatisch</label>
+    <p class="muted" id="autoHint"></p>
     <p class="warn" id="slotHint"></p>
     ${state.binders.length ? '' : '<p class="muted">Noch kein Ordner angelegt – das geht im Reiter „Ordner“. Die Karte lässt sich später zuweisen.</p>'}
     <div class="row">
@@ -463,6 +549,18 @@ function readForm() {
   e.variant = $('eVariant').value; e.cond = $('eCond').value;
   e.qty = Math.max(1, parseInt($('eQty').value, 10) || 1);
   e.binderId = $('eBinder').value;
+  const ab = state.binders.find((x) => x.id === e.binderId), isAuto = !!(ab && ab.auto);
+  $('autoRow').hidden = !isAuto;
+  e.placeManual = isAuto && !$('eAuto').checked;
+  const pl = isAuto && !e.placeManual ? autoPlace(ab, e) : null;
+  if (pl) { $('ePage').value = pl.page; $('eSlot').value = pl.slot; }
+  else if ($('ePage').readOnly && !e.placeManual) { $('ePage').value = ''; $('eSlot').value = ''; }
+  $('ePage').readOnly = $('eSlot').readOnly = !!pl;
+  $('autoHint').textContent = !isAuto || e.placeManual ? '' : pl && ab.auto === 'free'
+    ? 'Nächstes freies Fach in diesem Ordner.'
+    : pl ? `Berechnet aus Nr. ${cardNo(e)} bei ${ab.pockets} Fächern je Seite; das Set beginnt auf Seite ${pl.start}.`
+    : isPromo(e) ? 'Promokarte: Sie gehört besser in einen Promo-Ordner. Sonst bitte Seite und Fach selbst eintragen.'
+    : 'Ohne Set oder reine Zahl als Nummer ist keine Berechnung möglich. Bitte Seite und Fach selbst eintragen.';
   e.page = $('ePage').value === '' ? '' : Math.max(1, parseInt($('ePage').value, 10) || 1);
   e.slot = $('eSlot').value === '' ? '' : Math.max(1, parseInt($('eSlot').value, 10) || 1);
   e.added = $('eAdded').value || today();
@@ -481,19 +579,26 @@ function readForm() {
   let hint = '';
   if (e.binderId && e.page !== '' && e.slot !== '') {
     const clash = state.entries.find((x) => x.id !== e.id && x.binderId === e.binderId && x.page === e.page && x.slot === e.slot);
-    if (clash) hint = `Hinweis: Dieses Fach ist bereits mit „${clash.name}“ belegt.`;
+    const shared = clash && ab && ab.auto === 'number' && e.cardId && clash.cardId === e.cardId; // z. B. Reverse Holo zur normalen Karte
+    if (shared) $('autoHint').textContent += ' Teilt sich das Fach mit derselben Karte (' + (VARIANTS[clash.variant] || clash.variant) + ').';
+    else if (clash) hint = `Hinweis: Dieses Fach ist bereits mit „${clash.name}“ belegt.`;
     const b = state.binders.find((x) => x.id === e.binderId);
     if (b && b.pockets && e.slot > b.pockets) hint = `Hinweis: Der Ordner hat laut Einstellung nur ${b.pockets} Fächer je Seite.`;
   }
+  if (ab && ab.size && e.page !== '' && (e.page - 1) * ab.pockets + (e.slot || 1) > ab.size)
+    hint = `Achtung: Der Ordner ist zu klein. Er hat ${ab.size} Fächer, also nur ${Math.ceil(ab.size / ab.pockets)} Seiten.`;
   $('slotHint').textContent = hint;
 }
 async function saveEntry() {
   readForm();
   const { e, isNew } = ui.form;
   if (!e.name) { toast('Bitte einen Namen eintragen'); return; }
+  if (!e.placeManual) applyAuto(state.binders.find((x) => x.id === e.binderId), e);
   if (isNew) state.entries.push(e);
   else { const i = state.entries.findIndex((x) => x.id === e.id); if (i >= 0) state.entries[i] = e; }
-  lastPlace.binderId = e.binderId; lastPlace.page = e.page;
+  pruneSets();
+  const lb = state.binders.find((x) => x.id === e.binderId);
+  lastPlace.binderId = e.binderId; lastPlace.page = lb && lb.auto ? '' : e.page;
   await save();
   $('dlg').close();
   render();
@@ -503,6 +608,7 @@ async function deleteEntry() {
   const e = ui.form.e;
   if (!confirm('„' + e.name + '“ wirklich aus der Sammlung löschen?')) return;
   state.entries = state.entries.filter((x) => x.id !== e.id);
+  pruneSets();
   await save(); $('dlg').close(); render(); toast('Gelöscht');
 }
 async function refreshOne() {
@@ -516,13 +622,19 @@ async function refreshOne() {
 
 /* ---------- Ordner ---------- */
 function openBinderForm(binder) {
-  const b = binder || { id: uid(), name: '', pockets: 9 };
+  const b = binder || { id: uid(), name: '', pockets: 9, size: 360, auto: 'number', sets: [] };
   ui.form = { b, isNew: !binder };
   $('dlg').innerHTML = `
   <form method="dialog" id="binderForm">
     <h2>${binder ? 'Ordner bearbeiten' : 'Neuer Ordner'}</h2>
     <label for="bName">Name</label><input id="bName" required value="${esc(b.name)}" placeholder="z. B. Roter Ordner">
     <label for="bPockets">Fächer je Seite</label><input id="bPockets" type="number" min="1" max="24" inputmode="numeric" value="${esc(b.pockets || 9)}">
+    <label for="bSize">Fächer im ganzen Ordner (leer = unbekannt)</label><input id="bSize" type="number" min="1" inputmode="numeric" value="${esc(b.size || '')}">
+    <label for="bAuto">Seite und Fach</label><select id="bAuto">
+      ${[['number', 'automatisch nach Kartennummer (Set-Ordner)'], ['free', 'automatisch nächstes freies Fach (Promo-Ordner)'], ['', 'von Hand eintragen']].map(([k, v]) => `<option value="${k}" ${k === (b.auto || '') ? 'selected' : ''}>${v}</option>`).join('')}</select>
+    <p class="muted">Nach Kartennummer: Für fehlende Karten bleibt das Fach frei. Vorder- und Rückseite eines Blatts zählen als zwei Seiten.</p>
+    ${b.auto === 'number' && (b.sets || []).length ? `<h2>Startseite je Set</h2>${b.sets.map((s, i) => `<div class="row"><div style="align-self:center">${esc(s.name)}</div>
+      <div style="max-width:110px"><input class="bStart" data-i="${i}" aria-label="Startseite ${esc(s.name)}" type="number" min="1" step="1" inputmode="numeric" value="${esc(s.start)}"></div></div>`).join('')}` : ''}
     <div class="actions">
       ${binder ? '<button type="button" class="btn danger" data-action="deleteBinder">Ordner löschen</button>' : ''}
       <span class="spacer"></span>
@@ -532,9 +644,40 @@ function openBinderForm(binder) {
   </form>`;
   $('binderForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    b.name = $('bName').value.trim();
+    const name = $('bName').value.trim();
+    if (!name) return;
+    const oldPockets = b.pockets || 9, wasAuto = b.auto || '';
+    b.name = name;
     b.pockets = Math.max(1, parseInt($('bPockets').value, 10) || 9);
-    if (!b.name) return;
+    b.auto = $('bAuto').value;
+    b.size = parseInt($('bSize').value, 10) || null;
+    b.sets = b.sets || [];
+    for (const f of document.querySelectorAll('.bStart')) {
+      const s = b.sets[+f.dataset.i], v = Math.max(1, parseInt(f.value, 10) || 1);
+      if (v !== s.start) { s.start = v; s.custom = true; }
+    }
+    const mine = state.entries.filter((e) => e.binderId === b.id);
+    if (b.auto && b.auto !== wasAuto) {
+      b.sets = [];
+      const filled = mine.filter((e) => e.page !== '' && e.page != null);
+      if (wasAuto) filled.forEach((e) => { e.placeManual = false; });
+      const over = filled.length && confirm(`${filled.length} Karten in diesem Ordner haben schon eine Seite. Neu berechnen?\n\nOK = neu berechnen, Abbrechen = vorhandene Angaben behalten`);
+      mine.forEach((e) => { e.placeManual = !over && filled.includes(e); });
+      // Vollständige Setgröße nachladen, damit Sonderkarten nicht ins nächste Set ragen
+      for (const e of mine) {
+        if (e.setCount || !e.cardId) continue;
+        const d = await loadSetCards(e.lang, e.setId).catch(() => null);
+        if (d) e.setCount = d.cards.length;
+      }
+    }
+    if (b.auto === 'number' && b.pockets !== oldPockets) {
+      let next = 1;
+      for (const s of b.sets.slice().sort((x, y) => x.start - y.start)) {
+        if (!s.custom) s.start = next;
+        next = s.start + pagesOf(s.size, b.pockets);
+      }
+    }
+    if (b.auto === 'number' || (b.auto && (b.auto !== wasAuto || b.pockets !== oldPockets))) recalcBinder(b);
     if (ui.form.isNew) state.binders.push(b);
     await save(); $('dlg').close(); render();
   });
@@ -571,7 +714,7 @@ function renderBinders() {
         const es = state.entries.filter((e) => e.binderId === b.id);
         const cnt = es.reduce((s, e) => s + (e.qty || 1), 0), val = es.reduce((s, e) => s + (totalValue(e) || 0), 0);
         return `<li><button class="item" data-action="openBinder" data-id="${esc(b.id)}">
-          <div class="txt"><div class="name">${esc(b.name)}</div><div class="muted">${cnt} Karten · ${b.pockets || 9} Fächer je Seite</div></div>
+          <div class="txt"><div class="name">${esc(b.name)}</div><div class="muted">${cnt} Karten · ${b.pockets || 9} Fächer je Seite${esc(freeText(b))}</div></div>
           <div class="val">ca. ${EUR.format(val)}</div></button></li>`;
       }).join('')}</ul>
       ${state.binders.length ? '' : '<p class="muted">Noch kein Ordner angelegt. Lege für jeden physischen Sammelordner einen an.</p>'}
@@ -579,6 +722,8 @@ function renderBinders() {
     return;
   }
   const es = state.entries.filter((e) => e.binderId === open.id);
+  const pageInfo = (p) => (open.auto === 'number' ? open.sets || [] : []).filter((s) => p >= s.start && p < s.start + pagesOf(s.size, open.pockets))
+    .map((s) => { const a = (p - s.start) * open.pockets + 1; return ` · ${s.name} Nr. ${a}–${Math.min(a + open.pockets - 1, s.size)}`; }).join('');
   const pages = [...new Set(es.map((e) => (e.page === '' || e.page == null) ? 0 : e.page))].sort((a, b) => (a || 1e9) - (b || 1e9));
   box.innerHTML = `
     <div class="actions" style="margin:0 0 12px">
@@ -586,8 +731,9 @@ function renderBinders() {
       <button class="btn" data-action="editBinder">Bearbeiten</button>
     </div>
     <h2>${esc(open.name)}</h2>
+    ${open.size ? `<p class="muted">${esc(freeText(open).slice(3))}</p>` : ''}
     ${es.length ? '' : '<p class="muted">In diesem Ordner sind noch keine Karten einsortiert.</p>'}
-    ${pages.map((p) => `<div class="pagehead">${p ? 'Seite ' + p : 'Ohne Seitenangabe'}</div>
+    ${pages.map((p) => `<div class="pagehead">${p ? 'Seite ' + p + esc(pageInfo(p)) : 'Ohne Seitenangabe'}</div>
       <ul class="list">${es.filter((e) => ((e.page === '' || e.page == null) ? 0 : e.page) === p)
         .sort((a, b) => (a.slot || 1e9) - (b.slot || 1e9))
         .map((e) => entryRow({ ...e, setName: (e.slot ? 'Fach ' + e.slot : 'ohne Fach') + (e.setName ? ' · ' + e.setName : '') }, false)).join('')}</ul>`).join('')}`;
