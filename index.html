@@ -80,6 +80,11 @@ dialog h2{margin-top:0}
 .check[hidden]{display:none}
 .placebox{border:2px solid #b97a00;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:1.25rem;font-weight:700;text-align:center;color:var(--ink)}
 .placebox[hidden]{display:none}
+.gradebox{border-radius:10px;padding:10px 12px;margin:10px 0;border:1px solid #b97a00}
+.gradebox[hidden]{display:none}
+.gtag{display:inline-block;font-size:.75rem;font-weight:700;border-radius:6px;padding:1px 7px;margin-top:3px;border:1px solid #1e7a3c;color:#fff;background:#1e7a3c}
+.gtag.maybe{background:none;color:var(--ink);border-color:#b97a00}
+.gtag.done{background:none;color:var(--ink);border-color:currentColor}
 :focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 </style>
 </head>
@@ -104,6 +109,7 @@ dialog h2{margin-top:0}
           <option value="place">Ablageort</option>
         </select></div>
     </div>
+    <label class="check"><input type="checkbox" id="fGrade"> Nur Karten mit Empfehlung zum Bewerten</label>
     <p class="muted" id="listInfo"></p>
     <ul class="list" id="entryList"></ul>
   </section>
@@ -164,6 +170,9 @@ dialog h2{margin-top:0}
       <h2 style="margin-top:0">Einstellungen</h2>
       <label for="setOwner">Name der Sammlung (erscheint im Dateinamen des Backups)</label>
       <input id="setOwner" placeholder="z. B. Opa">
+      <label for="setGrade">Bewerten lassen empfehlen ab Kartenwert in €</label>
+      <input id="setGrade" type="number" min="1" step="1" inputmode="numeric">
+      <p class="muted">Ab der Hälfte dieses Werts erscheint „Grenzfall“. Die Empfehlung ist eine grobe Faustregel. Sie kennt weder die Note, die deine Karte bekäme, noch die Preise bewerteter Karten.</p>
     </div>
   </section>
 </main>
@@ -280,6 +289,17 @@ function unitValue(e) {
   const b = basePrice(e);
   return b ? b * condFactor(e.cond) : null;
 }
+// Bewerten und versiegeln lassen (Grading): grobe Faustregel, kein Marktpreis für bewertete Karten vorhanden.
+// 'yes' ab Schwelle, 'maybe' ab halber Schwelle, jeweils nur bei Zustand NM oder MT
+function gradeLimit() { return num(state.settings.gradeFrom) || 100; }
+function gradeAdvice(e) {
+  if (e.graded) return 'done';
+  const v = unitValue(e);
+  if (v === null || !['NM', 'MT'].includes(e.cond)) return '';
+  return v >= gradeLimit() ? 'yes' : v >= gradeLimit() / 2 ? 'maybe' : '';
+}
+const GRADE_LABEL = { yes: 'Bewerten lohnt evtl.', maybe: 'Bewerten: Grenzfall', done: 'bewertet' };
+function gradeTag(e) { const g = gradeAdvice(e); return g ? `<div><span class="gtag ${g}">${GRADE_LABEL[g]}</span></div>` : ''; }
 function totalValue(e) { const v = unitValue(e); return v === null ? null : v * (e.qty || 1); }
 function pricesFromCard(card) {
   const cm = card && card.pricing && card.pricing.cardmarket;
@@ -529,6 +549,8 @@ function openEntryForm(entry, isNew) {
     </div>
     <label for="eNote">Notiz</label><textarea id="eNote">${esc(e.note)}</textarea>
     <div class="valuebox" id="valueBox"></div>
+    <div class="gradebox" id="gradeBox" hidden></div>
+    <label class="check"><input type="checkbox" id="eGraded" ${e.graded ? 'checked' : ''}> Karte ist bereits bewertet und versiegelt</label>
     <div class="actions">
       ${isNew ? '' : '<button type="button" class="btn danger" data-action="deleteEntry">Löschen</button>'}
       ${!isNew && e.cardId ? '<button type="button" class="btn" data-action="refreshOne">Preis aktualisieren</button>' : ''}
@@ -571,6 +593,11 @@ function readForm() {
   e.added = $('eAdded').value || today();
   e.manual = num($('eManual').value);
   e.note = $('eNote').value.trim();
+  e.graded = $('eGraded').checked;
+  const ga = gradeAdvice(e);
+  $('gradeBox').hidden = ga !== 'yes' && ga !== 'maybe';
+  if (ga === 'yes') $('gradeBox').innerHTML = `<strong>Empfehlung: Bewerten und versiegeln lassen prüfen.</strong><br>Der Wert liegt über ${EUR.format(gradeLimit())}. Es lohnt sich nur bei nahezu makelloser Karte: Ecken, Kanten, Oberfläche und Zentrierung unter gutem Licht ansehen und vorher Verkaufspreise bewerteter Exemplare vergleichen.`;
+  else if (ga === 'maybe') $('gradeBox').innerHTML = `<strong>Grenzfall beim Bewerten.</strong><br>Gebühr und Versand zehren den Mehrwert leicht auf. Nur bei makelloser Karte überlegen.`;
 
   const base = basePrice(e), unit = unitValue(e);
   let html;
@@ -704,7 +731,7 @@ function entryRow(e, showPlace) {
     ${e.image ? `<img class="thumb" loading="lazy" alt="" src="${esc(img(e.image, 'low'))}">` : '<div class="thumb none">kein Bild</div>'}
     <div class="txt"><div class="name">${esc(e.name)}${e.qty > 1 ? ' <span class="muted">×' + e.qty + '</span>' : ''}</div>
       <div class="muted">${esc(sub)}</div>
-      ${showPlace ? `<div class="muted">${esc(placeText(e))}</div>` : ''}</div>
+      ${showPlace ? `<div class="muted">${esc(placeText(e))}</div>` : ''}${gradeTag(e)}</div>
     <div class="val">${v === null ? '<span class="muted">–</span>' : 'ca. ' + EUR.format(v)}</div>
   </button></li>`;
 }
@@ -852,6 +879,7 @@ function renderSets() {
 function renderCollection() {
   const q = $('fSearch').value.trim().toLowerCase(), bf = $('fBinder').value, sort = $('fSort').value;
   let list = state.entries.filter((e) => {
+    if ($('fGrade').checked && !['yes', 'maybe'].includes(gradeAdvice(e))) return false;
     if (bf === '-' && e.binderId && binderName(e.binderId)) return false;
     if (bf && bf !== '-' && e.binderId !== bf) return false;
     if (!q) return true;
@@ -915,11 +943,11 @@ async function exportJson() {
   render(); toast('Backup-Datei erstellt');
 }
 function exportCsv() {
-  const head = ['Name', 'Set', 'Nummer', 'Sprache', 'Variante', 'Zustand', 'Anzahl', 'Ordner', 'Seite', 'Fach', 'Wert je Karte', 'Wert gesamt', 'Erfasst am', 'Notiz', 'Karten-ID'];
+  const head = ['Name', 'Set', 'Nummer', 'Sprache', 'Variante', 'Zustand', 'Anzahl', 'Ordner', 'Seite', 'Fach', 'Wert je Karte', 'Wert gesamt', 'Erfasst am', 'Notiz', 'Karten-ID', 'Bewerten'];
   const de = (n) => n === null ? '' : n.toFixed(2).replace('.', ',');
   const cell = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
   const rows = state.entries.map((e) => [e.name, e.setName, e.number, LANGS[e.lang] || e.lang, VARIANTS[e.variant] || e.variant, e.cond, e.qty,
-    binderName(e.binderId), e.page, e.slot, de(unitValue(e)), de(totalValue(e)), fmtDate(e.added), e.note, e.cardId || ''].map(cell).join(';'));
+    binderName(e.binderId), e.page, e.slot, de(unitValue(e)), de(totalValue(e)), fmtDate(e.added), e.note, e.cardId || '', GRADE_LABEL[gradeAdvice(e)] || ''].map(cell).join(';'));
   download(fileStem() + '.csv', '﻿' + [head.map(cell).join(';'), ...rows].join('\r\n'), 'text/csv;charset=utf-8');
 }
 async function importJson(file) {
@@ -977,6 +1005,8 @@ document.addEventListener('error', (ev) => {
 $('fSearch').addEventListener('input', renderCollection);
 $('fBinder').addEventListener('change', renderCollection);
 $('fSort').addEventListener('change', renderCollection);
+$('fGrade').addEventListener('change', renderCollection);
+$('setGrade').addEventListener('change', async () => { state.settings.gradeFrom = num($('setGrade').value); $('setGrade').value = gradeLimit(); await save(); render(); });
 $('sName').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') searchName(); });
 $('sNum').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') searchSet(); });
 $('sLang').addEventListener('change', async () => { state.settings.lang = $('sLang').value; await save(); fillSets(); });
@@ -986,6 +1016,7 @@ $('importFile').addEventListener('change', (ev) => { const f = ev.target.files[0
 function applySettings() {
   $('sLang').innerHTML = Object.entries(LANGS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
   $('sLang').value = LANGS[state.settings.lang] ? state.settings.lang : 'de';
+  $('setGrade').value = gradeLimit();
   $('setOwner').value = state.settings.owner || '';
 }
 (async function init() {
