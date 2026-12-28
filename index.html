@@ -26,6 +26,7 @@ header p{margin:2px 0 0;font-size:.9rem;opacity:.9}
 main{flex:1;overflow-y:auto;padding:12px 12px 24px;max-width:900px;width:100%;margin:0 auto}
 nav{display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;border:0;background:none;color:var(--muted);padding:10px 4px;font:inherit;font-size:.85rem;min-height:52px}
+@media(max-width:430px){nav button{font-size:.72rem;padding:10px 1px}}
 nav button[aria-current="page"]{color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 var(--accent)}
 section[hidden]{display:none}
 h2{font-size:1.05rem;margin:16px 0 8px}
@@ -143,6 +144,16 @@ dialog h2{margin-top:0}
     <div id="setView"></div>
   </section>
 
+  <section id="tab-tausch" hidden>
+    <div class="row">
+      <div><label for="tSearch">Suchen</label><input id="tSearch" type="search" placeholder="Name, Set oder Nummer"></div>
+      <div><label for="tSort">Sortierung</label><select id="tSort">
+        <option value="value">Tauschwert</option><option value="name">Name</option><option value="set">Set und Nummer</option></select></div>
+    </div>
+    <div class="valuebox" id="tradeSum"></div>
+    <ul class="list" id="tradeList"></ul>
+  </section>
+
   <section id="tab-ordner" hidden>
     <div id="binderView"></div>
   </section>
@@ -182,6 +193,7 @@ dialog h2{margin-top:0}
   <button data-tab="neu">Hinzufügen</button>
   <button data-tab="sets">Sets</button>
   <button data-tab="ordner">Ordner</button>
+  <button data-tab="tausch">Tausch</button>
   <button data-tab="mehr">Mehr</button>
 </nav>
 
@@ -901,6 +913,52 @@ function renderCollection() {
   $('backupHint').innerHTML = state.entries.length >= 5 && old
     ? `<div class="box warn">${lb ? 'Das letzte Backup ist vom ' + fmtDate(lb) + '.' : 'Es gibt noch kein Backup.'} Unter „Mehr“ lässt sich eines speichern.</div>` : '';
 }
+// Mehrfach vorhandene Karten: gleiche Karte, Sprache und Variante, auch über mehrere Einträge verteilt.
+// Ein Exemplar bleibt in der Sammlung (bewertete zuerst, sonst das wertvollste), der Rest gilt als tauschbar.
+function tradeGroups() {
+  const map = new Map();
+  for (const e of state.entries) {
+    const id = e.cardId || [e.name, e.setName, normNo(e.number)].join('/').toLowerCase();
+    const k = [e.lang, id, e.variant].join('|');
+    if (!map.has(k)) map.set(k, []);
+    map.get(k).push(e);
+  }
+  const out = [];
+  for (const es of map.values()) {
+    const copies = es.flatMap((e) => Array(e.qty || 1).fill(e))
+      .sort((a, b) => (b.graded ? 1 : 0) - (a.graded ? 1 : 0) || (unitValue(b) || 0) - (unitValue(a) || 0));
+    if (copies.length < 2) continue;
+    const sum = (l) => l.reduce((t, e) => t + (unitValue(e) || 0), 0);
+    out.push({ e: es[0], es, qty: copies.length, spare: copies.length - 1, total: sum(copies), trade: sum(copies.slice(1)), unknown: copies.some((e) => unitValue(e) === null) });
+  }
+  return out;
+}
+function renderTrade() {
+  const all = tradeGroups(), q = $('tSearch').value.trim().toLowerCase(), sort = $('tSort').value;
+  const list = all.filter((g) => !q || [g.e.name, g.e.setName, g.e.number].some((f) => String(f || '').toLowerCase().includes(q)));
+  const byName = (a, b) => a.e.name.localeCompare(b.e.name, 'de');
+  if (sort === 'name') list.sort(byName);
+  else if (sort === 'set') list.sort((a, b) => (a.e.setName || '').localeCompare(b.e.setName || '', 'de') || String(a.e.number || '').localeCompare(String(b.e.number || ''), 'de', { numeric: true }));
+  else list.sort((a, b) => b.trade - a.trade || byName(a, b));
+  const add = (f) => list.reduce((t, g) => t + g[f], 0);
+  $('tradeSum').innerHTML = !all.length ? 'Noch keine Karte ist mehrfach vorhanden. Die Stückzahl steht beim Erfassen im Feld „Anzahl“.'
+    : !list.length ? 'Keine passende Karte gefunden.'
+    : `<strong>${add('spare')} Karten zum Tauschen, Wert ca. ${EUR.format(add('trade'))}</strong><br>
+      ${list.length} verschiedene Karten sind mehrfach vorhanden, zusammen ${add('qty')} Stück, Gesamtwert ca. ${EUR.format(add('total'))}.
+      <div class="muted">Je Karte bleibt ein Exemplar in der Sammlung.${list.some((g) => g.unknown) ? ' Karten ohne bekannten Preis zählen mit 0 €.' : ''}</div>`;
+  $('tradeList').innerHTML = list.map((g) => {
+    const e = g.e, one = g.es.length === 1;
+    const sub = [e.setName, e.number ? 'Nr. ' + e.number : '', e.variant !== 'normal' ? VARIANTS[e.variant] || e.variant : '', one ? e.cond : ''].filter(Boolean).join(' · ');
+    const money = (v) => g.unknown && !v ? '–' : 'ca. ' + EUR.format(v);
+    return `<li><button class="item" data-action="editEntry" data-id="${esc(e.id)}">
+      ${e.image ? `<img class="thumb" loading="lazy" alt="" src="${esc(img(e.image, 'low'))}">` : '<div class="thumb none">kein Bild</div>'}
+      <div class="txt"><div class="name">${esc(e.name)}</div><div class="muted">${esc(sub)}</div>
+        <div><strong>${g.spare}× zum Tauschen</strong> <span class="muted">(${g.qty}× vorhanden)</span></div>
+        ${one ? `<div class="muted">${esc(placeText(e))}</div>` : ''}</div>
+      <div class="val">${money(g.trade)}<div class="muted">gesamt ${money(g.total)}</div></div></button>
+      ${one ? '' : `<div class="actions" style="margin:6px 0 14px">${g.es.map((x) => `<button class="btn" data-action="editEntry" data-id="${esc(x.id)}">${x.qty || 1}× ${esc(x.cond)} · ${esc(placeText(x))}</button>`).join('')}</div>`}</li>`;
+  }).join('');
+}
 function renderFilters() {
   const sel = $('fBinder'), cur = sel.value;
   sel.innerHTML = '<option value="">Alle</option>' + state.binders.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('') + '<option value="-">Ohne Ordner</option>';
@@ -911,6 +969,7 @@ function render() {
   $('summary').textContent = (state.settings.owner ? state.settings.owner + ' · ' : '') + cnt + ' Karten · Wert ca. ' + EUR.format(val);
   renderFilters(); renderCollection(); renderBinders();
   if (ui.tab === 'sets') renderSets();
+  if (ui.tab === 'tausch') renderTrade();
   const lb = state.settings.lastBackup;
   $('backupInfo').textContent = lb ? 'Letztes Backup: ' + fmtDate(lb) : 'Noch kein Backup gespeichert.';
 }
@@ -922,6 +981,7 @@ function showTab(tab) {
   }
   if (tab === 'neu' && !$('sSet').options[1]) fillSets();
   if (tab === 'sets') renderSets();
+  if (tab === 'tausch') renderTrade();
   document.querySelector('main').scrollTop = 0;
 }
 
@@ -1006,6 +1066,8 @@ $('fSearch').addEventListener('input', renderCollection);
 $('fBinder').addEventListener('change', renderCollection);
 $('fSort').addEventListener('change', renderCollection);
 $('fGrade').addEventListener('change', renderCollection);
+$('tSearch').addEventListener('input', renderTrade);
+$('tSort').addEventListener('change', renderTrade);
 $('setGrade').addEventListener('change', async () => { state.settings.gradeFrom = num($('setGrade').value); $('setGrade').value = gradeLimit(); await save(); render(); });
 $('sName').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') searchName(); });
 $('sNum').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') searchSet(); });
