@@ -91,6 +91,11 @@ dialog h2{margin-top:0}
 .qtile .plus{border:0;background:none;color:inherit;font:inherit;padding:0;cursor:pointer}
 .qtile .qbtns{display:flex;gap:4px}
 .qtile .qbtns button{flex:1;min-height:32px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:.78rem;padding:2px;cursor:pointer}
+.kk{width:100%;border-collapse:collapse;font-size:.92rem;margin:6px 0 14px}
+.kk th,.kk td{text-align:left;vertical-align:top;padding:6px 8px 6px 0;border-bottom:1px solid var(--line)}
+.kk .sy{white-space:nowrap;font-size:1.05rem}
+.kk .g{color:#d19a00}.kk .s{color:#8d99a8}.kk .pk{color:#e0569b}.kk .gr{color:#3fa66b}
+details.box summary{font-weight:700;cursor:pointer;min-height:32px}
 .gtag.done{background:none;color:var(--ink);border-color:currentColor}
 :focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 </style>
@@ -172,6 +177,37 @@ dialog h2{margin-top:0}
 
   <!-- Mehr -->
   <section id="tab-mehr" hidden>
+    <details class="box" id="kartenkunde">
+      <summary>Kartenarten erkennen</summary>
+      <p class="muted">Das kleine Symbol unten auf der Karte neben der Nummer verrät, wie selten sie ist.</p>
+      <h2>Symbole und Seltenheit</h2>
+      <table class="kk"><thead><tr><th>Symbol</th><th>Name</th><th>Was es ist</th></tr></thead><tbody>
+        <tr><td><span class="sy">●</span><br>schwarzer Kreis</td><td>Common (häufig)</td><td>Einfache Karte</td></tr>
+        <tr><td><span class="sy">◆</span><br>schwarze Raute</td><td>Uncommon (nicht so häufig)</td><td>Etwas seltener</td></tr>
+        <tr><td><span class="sy">★</span><br>1 schwarzer Stern</td><td>Rare (selten)</td><td>Seltene Karte</td></tr>
+        <tr><td><span class="sy">★★</span><br>2 schwarze Sterne</td><td>Double Rare (doppelselten)</td><td>Normale Pokémon-ex</td></tr>
+        <tr><td><span class="sy"><span class="s">★★</span></span><br>2 silberne Sterne</td><td>Ultra Rare</td><td>Meist ganzflächiges Bild</td></tr>
+        <tr><td><span class="sy"><span class="g">★</span></span><br>1 goldener Stern</td><td>Illustration Rare</td><td>Großes Bild, Pokémon ohne „ex“</td></tr>
+        <tr><td><span class="sy"><span class="g">★★</span></span><br>2 goldene Sterne</td><td>Special Illustration Rare</td><td>Großes Bild, ex oder Unterstützer</td></tr>
+        <tr><td><span class="sy"><span class="g">★★★</span></span><br>3 goldene Sterne</td><td>Hyper Rare</td><td>Goldkarten aus „Karmesin &amp; Purpur“</td></tr>
+        <tr><td><span class="sy"><span class="pk">★</span><span class="gr">★</span></span><br>pink und grün</td><td>Mega Attack Rare</td><td>Mega-ex im Pop-Art-Stil</td></tr>
+        <tr><td><span class="sy"><span class="g">✦</span></span><br>goldener Stern, schwarzer Rand</td><td>Mega Hyper Rare</td><td>Goldene Mega-ex</td></tr></tbody></table>
+      <p class="muted">Ist die Nummer größer als die Setgröße, z. B. 147/128, ist es eine Secret Rare.</p>
+      <h2>Besonderheiten der 30-Jahre-Edition</h2>
+      <table class="kk"><thead><tr><th>Karte</th><th>Woran man sie erkennt</th><th>Anzahl</th></tr></thead><tbody>
+        <tr><td>Mew R, G und B</td><td>R/RGB, G/RGB oder B/RGB statt einer Nummer, sehr selten</td><td>3</td></tr>
+        <tr><td>Pikachu Rare</td><td>Pikachu mit 30 verschiedenen Bildern, eines in jedem Booster</td><td>30</td></tr>
+        <tr><td>Futuristic Rare</td><td>Eigene Stufe, Nummer über 128</td><td>2</td></tr>
+        <tr><td>Klassische Sammlung</td><td>Nachdruck alter Karten mit Goldrand und alter Nummer</td><td>30</td></tr>
+        <tr><td>Basis-Energien</td><td>Glänzend, nicht im Hauptset mitgezählt</td><td>8</td></tr></tbody></table>
+      <p class="muted">In dieser Edition glänzt jede Karte. Reverse Holos gibt es hier nicht.</p>
+      <h2>Holo, Promo und Stempel: Wohin damit?</h2>
+      <table class="kk"><thead><tr><th>Art</th><th>Woran man sie erkennt</th><th>Unser Platz</th></tr></thead><tbody>
+        <tr><td>Holo</td><td>Das Bild glänzt</td><td>Set-Ordner</td></tr>
+        <tr><td>Reverse Holo</td><td>Die Karte glänzt um das Bild herum</td><td>Set-Ordner, gleiches Fach wie die normale Karte</td></tr>
+        <tr><td>Promo</td><td>Schwarzer Stern mit „PROMO“, eigene Nummer</td><td>Set-Ordner, von hinten nach vorn</td></tr>
+        <tr><td>Gestempelte Karte</td><td>Normale Nummer mit zusätzlichem Aufdruck</td><td>Set-Ordner, von hinten nach vorn; Häkchen „Promo/Stempel“ setzen</td></tr></tbody></table>
+    </details>
     <div class="box">
       <h2 style="margin-top:0">Backup</h2>
       <p class="muted" id="backupInfo"></p>
@@ -340,6 +376,34 @@ async function api(path) {
   if (!res.ok) throw new Error('HTTP ' + res.status);
   return res.json();
 }
+// Lücken in der Datenbank: Fehlt eine Karte in der gewählten Sprache, kommen die Daten aus dem Englischen.
+// Die Karte bleibt trotzdem in ihrer Sprache erfasst (enData = Daten ersatzweise englisch).
+const EN_TAG = '<div class="muted">englischer Name</div>';
+const localNames = new Map();
+async function localName(enName, lang) {
+  const key = lang + '|' + enName;
+  if (localNames.has(key)) return localNames.get(key);
+  let name = null;
+  try {
+    // Gleichnamige Karte suchen, die es in der gewünschten Sprache gibt, und deren Namen übernehmen
+    const same = (await api('/en/cards?name=' + encodeURIComponent(enName))).filter((c) => c.name === enName);
+    for (const c of same.reverse().slice(0, 6)) {
+      try { name = (await api('/' + lang + '/cards/' + encodeURIComponent(c.id))).name; break; }
+      catch (err) { if (!/HTTP 404/.test(err.message)) throw err; }
+    }
+    localNames.set(key, name);
+  } catch (err) { /* dann bleibt der englische Name */ }
+  return name;
+}
+async function getCard(id, lang) {
+  const path = '/cards/' + encodeURIComponent(id);
+  try { return await api('/' + lang + path); }
+  catch (err) { if (lang === 'en' || !/HTTP 404/.test(err.message)) throw err; }
+  const c = await api('/en' + path);
+  const sets = await loadSets(lang).catch(() => []), set = c.set && sets.find((x) => x.id === c.set.id);
+  if (set) c.set = { ...c.set, name: set.name };
+  return { ...c, enName: c.name, name: (await localName(c.name, lang)) || c.name, enData: true };
+}
 async function loadSets(lang) {
   if (ui.sets[lang]) return ui.sets[lang];
   const key = 'sets-' + lang;
@@ -387,15 +451,33 @@ async function showResults(cards, lang, info) {
       ${c.image ? `<img loading="lazy" alt="" src="${esc(img(c.image, 'low'))}">` : `<div class="ph">kein Bild<br>in der Datenbank</div>`}
       <div><strong>${esc(c.name)}</strong></div>
       <div>${esc(setName(c))}</div>
-      <div class="muted">Nr. ${esc(c.localId ?? '')}</div>
+      <div class="muted">Nr. ${esc(c.localId ?? '')}</div>${c.en ? EN_TAG : ''}
     </button>`).join('');
+}
+// Karten, die es in der gewählten Sprache nur in der englischen Datenbank gibt
+async function missingByName(q, lang, own) {
+  if (lang === 'en') return [];
+  try {
+    let term = q;
+    if (own.length) { // englischen Namen über eine gefundene Karte ermitteln (kürzester Name passt am besten)
+      const seeds = own.slice().sort((a, b) => a.name.length - b.name.length).slice(0, 4);
+      term = null;
+      for (const c of seeds) { try { term = (await api('/en/cards/' + encodeURIComponent(c.id))).name; break; } catch (err) { /* nächste */ } }
+      if (!term) return [];
+    }
+    const known = new Set(own.map((c) => c.id)), sets = new Set((await loadSets(lang)).map((x) => x.id));
+    const word = new RegExp('(^|[^\\p{L}])' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\p{L}])', 'iu');
+    return (await api('/en/cards?name=' + encodeURIComponent(term)))
+      .filter((c) => !known.has(c.id) && sets.has(setIdOf(c)) && word.test(c.name)).map((c) => ({ ...c, en: true }));
+  } catch (err) { return []; }
 }
 async function searchName() {
   const q = $('sName').value.trim(), lang = $('sLang').value;
   if (q.length < 2) { toast('Bitte mindestens 2 Zeichen eingeben'); return; }
   $('searchInfo').textContent = 'Suche läuft …'; $('results').innerHTML = '';
   try {
-    const cards = await api('/' + lang + '/cards?name=' + encodeURIComponent(q));
+    const own = await api('/' + lang + '/cards?name=' + encodeURIComponent(q));
+    const cards = own.concat(await missingByName(q, lang, own));
     showResults(cards, lang, cards.length + ' Treffer für „' + q + '“.');
   } catch (err) { $('searchInfo').textContent = 'Suche fehlgeschlagen. Besteht eine Internetverbindung?'; }
 }
@@ -404,7 +486,7 @@ async function searchSet() {
   if (!setId) { toast('Bitte ein Set wählen'); return; }
   $('searchInfo').textContent = 'Set wird geladen …'; $('results').innerHTML = '';
   try {
-    const set = await api('/' + lang + '/sets/' + encodeURIComponent(setId));
+    const set = await loadSetCards(lang, setId);
     const all = set.cards || [];
     let cards = all, info = all.length + ' Karten in „' + set.name + '“.';
     if (no) {
@@ -428,13 +510,19 @@ function entryFromCard(c, lang) {
     rarity: c.rarity || '', image: c.image || '', variantsAvail: avail,
     variant: avail.includes('normal') ? 'normal' : (avail[0] || 'normal'),
     cond: 'NM', qty: 1, binderId: '', page: '', slot: '', note: '',
-    manual: null, added: today(), priceDate: today(), ...pricesFromCard(c)
+    manual: null, added: today(), priceDate: today(), ...pricesFromCard(c),
+    ...(c.enData ? { enData: true, enName: c.enName } : {})
   };
+}
+// Sobald die Datenbank die Karte in der richtigen Sprache kennt: Name und Bild übernehmen
+function updateFromCard(e, c) {
+  Object.assign(e, pricesFromCard(c), { priceDate: today() });
+  if (e.enData && !c.enData) { e.name = c.name; e.image = c.image || e.image; delete e.enData; }
 }
 async function pickCard(id, lang) {
   toast('Karte wird geladen …');
   try {
-    const c = await api('/' + lang + '/cards/' + encodeURIComponent(id));
+    const c = await getCard(id, lang);
     const entry = entryFromCard(c, lang);
     entry.binderId = suggestBinder(entry);
     if (entry.binderId === lastPlace.binderId) entry.page = lastPlace.page;
@@ -454,10 +542,26 @@ function setSize(e) {
 function pagesOf(size, pockets) { return Math.max(1, Math.ceil(size / pockets)); }
 function nextStart(b, skipId) {
   const ends = (b.sets || []).map((s) => s.start - 1 + pagesOf(s.size, b.pockets));
-  const used = state.entries.filter((x) => x.binderId === b.id && x.id !== skipId).map((x) => x.page || 0);
+  // Promos liegen hinten und zählen hier nicht mit
+  const used = state.entries.filter((x) => x.binderId === b.id && x.id !== skipId && !(b.size && isBack(x))).map((x) => x.page || 0);
   return Math.max(0, ...ends, ...used) + 1;
 }
 function isPromo(e) { return /promo/i.test(e.setName || ''); }
+// Promos und gestempelte Karten: im Set-Ordner von hinten nach vorn
+function isBack(e) { return isPromo(e) || !!e.promo; }
+function backEntries(b, skipId) { return b.auto === 'number' && b.size ? state.entries.filter((x) => x.binderId === b.id && x.id !== skipId && isBack(x) && x.page) : []; }
+function firstBackPage(b) { return Math.min(Infinity, ...backEntries(b).map((x) => x.page)); }
+// Letzte Seite zuerst, auf jeder Seite von Fach 1 an. null, wenn Größe unbekannt oder kein Platz mehr.
+function backPlace(b, e) {
+  if (!b.size) return null;
+  const old = state.entries.find((x) => x.id === e.id);
+  if (old && isBack(old) && old.binderId === b.id && old.page && old.slot && !old.placeManual) return { page: old.page, slot: old.slot };
+  const used = new Set(state.entries.filter((x) => x.binderId === b.id && x.id !== e.id && x.page && x.slot).map((x) => x.page + '/' + x.slot));
+  const front = nextStart(b, e.id) - 1;
+  for (let page = Math.max(1, Math.floor(b.size / b.pockets)); page > front; page--)
+    for (let slot = 1; slot <= b.pockets; slot++) if (!used.has(page + '/' + slot)) return { page, slot };
+  return null;
+}
 // Promo-Ordner: Karte behält ihr Fach, neue Karten bekommen das erste freie
 function freePlace(b, e) {
   const old = state.entries.find((x) => x.id === e.id);
@@ -472,18 +576,23 @@ function freePlace(b, e) {
 function freeSlots(b) {
   if (!b.size) return null;
   const es = state.entries.filter((e) => e.binderId === b.id);
-  const used = b.auto === 'number' ? (nextStart(b) - 1) * b.pockets
+  const front = nextStart(b) - 1;
+  const used = b.auto === 'number' ? front * b.pockets + new Set(backEntries(b).filter((x) => x.page > front).map((x) => x.page + '/' + (x.slot || x.id))).size
     : new Set(es.map((e) => e.page && e.slot ? e.page + '/' + e.slot : e.id)).size;
   return b.size - used;
 }
 function freeText(b) {
   const f = freeSlots(b);
   if (f === null) return '';
+  if (b.auto === 'number' && firstBackPage(b) < nextStart(b)) return ' · Achtung: Set und Promos überschneiden sich';
   return f < 0 ? ` · ${-f} Fächer zu wenig` : ` · noch ${f} von ${b.size} Fächern frei`;
 }
 // Vorschlag: Ordner, in dem das Set schon steckt; Promos in den Promo-Ordner
 function suggestBinder(e) {
-  if (isPromo(e)) { const f = state.binders.find((b) => b.auto === 'free'); if (f) return f.id; }
+  if (isPromo(e)) {
+    const f = state.binders.find((b) => b.id === state.settings.promoBinder) || state.binders.find((b) => b.auto === 'free');
+    if (f) return f.id;
+  }
   const same = state.binders.find((b) => b.auto === 'number' && (b.sets || []).some((s) => s.key === setKey(e)));
   if (same) return same.id;
   const last = state.binders.find((b) => b.id === lastPlace.binderId);
@@ -492,7 +601,7 @@ function suggestBinder(e) {
 // Liefert { page, slot, start } oder null, wenn keine Berechnung möglich ist
 function autoPlace(b, e) {
   if (b && b.auto === 'free') return freePlace(b, e);
-  if (isPromo(e)) return null; // Promo-Reihen würden sonst sehr viele Seiten reservieren
+  if (isBack(e)) return b && b.auto === 'number' ? backPlace(b, e) : null;
   const n = cardNo(e), key = setKey(e);
   if (!b || !b.auto || !n || !key) return null;
   const s = (b.sets || []).find((x) => x.key === key), start = s ? s.start : nextStart(b, e.id);
@@ -502,7 +611,7 @@ function autoPlace(b, e) {
 function applyAuto(b, e) {
   const pl = autoPlace(b, e);
   if (!pl) return false;
-  if (b.auto === 'free') { e.page = pl.page; e.slot = pl.slot; return true; }
+  if (b.auto === 'free' || isBack(e)) { e.page = pl.page; e.slot = pl.slot; return true; }
   b.sets = b.sets || [];
   const s = b.sets.find((x) => x.key === setKey(e));
   if (s) s.size = Math.max(s.size, setSize(e));
@@ -512,14 +621,19 @@ function applyAuto(b, e) {
 }
 function pruneSets() {
   for (const b of state.binders) {
-    if (b.sets) b.sets = b.sets.filter((s) => s.custom || state.entries.some((e) => e.binderId === b.id && !e.placeManual && setKey(e) === s.key));
+    if (b.sets) b.sets = b.sets.filter((s) => s.custom || state.entries.some((e) => e.binderId === b.id && !e.placeManual && !isBack(e) && setKey(e) === s.key));
   }
 }
-function recalcBinder(b) {
-  const es = state.entries.filter((e) => e.binderId === b.id && !e.placeManual && (b.auto === 'free' || (cardNo(e) && setKey(e) && !isPromo(e))));
-  es.forEach((e) => { e.page = ''; e.slot = ''; });
-  es.forEach((e) => applyAuto(b, e));
-  return es.length;
+// moveBack: Promos neu verteilen (nur nötig, wenn sich Fächer oder Größe des Ordners ändern)
+function recalcBinder(b, moveBack) {
+  const auto = state.entries.filter((e) => e.binderId === b.id && !e.placeManual);
+  const back = b.auto === 'number' ? auto.filter(isBack) : [];
+  const front = auto.filter((e) => b.auto === 'free' || (cardNo(e) && setKey(e) && !isBack(e)));
+  const move = back.filter((e) => moveBack || !e.page || !e.slot).sort((x, y) => (y.page || 0) - (x.page || 0) || (x.slot || 0) - (y.slot || 0));
+  front.concat(b.size ? move : []).forEach((e) => { e.page = ''; e.slot = ''; });
+  front.forEach((e) => applyAuto(b, e));
+  if (b.size) move.forEach((e) => applyAuto(b, e));
+  return front.length + move.length;
 }
 
 /* ---------- Formular für einen Eintrag ---------- */
@@ -552,6 +666,7 @@ function openEntryForm(entry, isNew) {
         : `<div><strong>${esc(e.name)}</strong></div>
           <div class="muted">${esc(e.setName || '')} · Nr. ${esc(e.number)}${e.setTotal ? '/' + esc(e.setTotal) : ''}</div>
           <div class="muted">${esc(e.rarity || '')}${e.rarity ? ' · ' : ''}${esc(LANGS[e.lang] || e.lang)}</div>`}
+        ${e.enData ? `<p class="muted">In der Datenbank fehlt diese Karte noch auf ${esc(LANGS[e.lang] || e.lang)}. Die Daten stammen aus dem englischen Eintrag${e.enName && e.enName !== e.name ? ' „' + esc(e.enName) + '“' : ''}, gespeichert wird sie als ${esc(LANGS[e.lang] || e.lang)}.</p>` : ''}
         ${others ? `<p class="warn">Bereits ${others}× an anderer Stelle in der Sammlung.</p>` : ''}
       </div>
     </div>
@@ -565,6 +680,7 @@ function openEntryForm(entry, isNew) {
       <div style="max-width:110px"><label for="ePage">Seite</label><input id="ePage" type="number" min="1" step="1" inputmode="numeric" value="${esc(e.page)}"></div>
       <div style="max-width:110px"><label for="eSlot">Fach</label><input id="eSlot" type="number" min="1" step="1" inputmode="numeric" value="${esc(e.slot)}"></div>
     </div>
+    ${isPromo(e) ? '' : `<label class="check"><input type="checkbox" id="ePromo" ${e.promo ? 'checked' : ''}> Promo/Stempel: Sonderausgabe mit normaler Nummer (zählt getrennt, kommt nach hinten)</label>`}
     <label class="check" id="autoRow" hidden><input type="checkbox" id="eAuto" ${e.placeManual ? '' : 'checked'}> Seite und Fach automatisch</label>
     <div class="placebox" id="placeBox" hidden></div>
     <p class="muted" id="autoHint"></p>
@@ -601,6 +717,7 @@ function readForm() {
   e.variant = $('eVariant').value; e.cond = $('eCond').value;
   e.qty = Math.max(1, parseInt($('eQty').value, 10) || 1);
   e.binderId = $('eBinder').value;
+  if ($('ePromo')) { if ($('ePromo').checked) e.promo = true; else delete e.promo; }
   const ab = state.binders.find((x) => x.id === e.binderId), isAuto = !!(ab && ab.auto);
   $('autoRow').hidden = !isAuto;
   e.placeManual = isAuto && !$('eAuto').checked;
@@ -612,8 +729,9 @@ function readForm() {
   if (pl) $('placeBox').textContent = `Einstecken: Seite ${pl.page} · Fach ${pl.slot}`;
   $('autoHint').textContent = !isAuto || e.placeManual ? '' : pl && ab.auto === 'free'
     ? 'Nächstes freies Fach in diesem Ordner.'
+    : pl && isBack(e) ? 'Promos kommen in diesem Ordner von hinten nach vorn: nächstes freies Fach.'
     : pl ? `Berechnet aus Nr. ${cardNo(e)} bei ${ab.pockets} Fächern je Seite; das Set beginnt auf Seite ${pl.start}.`
-    : isPromo(e) ? 'Promokarte: Sie gehört besser in einen Promo-Ordner. Sonst bitte Seite und Fach selbst eintragen.'
+    : isBack(e) ? (ab.size ? 'Hinten im Ordner ist kein Platz mehr für Promos. Bitte einen anderen Ordner wählen.' : 'Bitte in den Ordnereinstellungen eintragen, wie viele Fächer der Ordner hat. Dann findet die App den Platz hinten.')
     : 'Ohne Set oder reine Zahl als Nummer ist keine Berechnung möglich. Bitte Seite und Fach selbst eintragen.';
   e.page = $('ePage').value === '' ? '' : Math.max(1, parseInt($('ePage').value, 10) || 1);
   e.slot = $('eSlot').value === '' ? '' : Math.max(1, parseInt($('eSlot').value, 10) || 1);
@@ -644,6 +762,7 @@ function readForm() {
     const b = state.binders.find((x) => x.id === e.binderId);
     if (b && b.pockets && e.slot > b.pockets) hint = `Hinweis: Der Ordner hat laut Einstellung nur ${b.pockets} Fächer je Seite.`;
   }
+  if (pl && ab.auto === 'number' && !isBack(e) && firstBackPage(ab) <= e.page) hint = 'Achtung: Auf dieser Seite beginnen schon die Promos. Der Ordner wird zu eng.';
   if (ab && ab.size && e.page !== '' && (e.page - 1) * ab.pockets + (e.slot || 1) > ab.size)
     hint = `Achtung: Der Ordner ist zu klein. Er hat ${ab.size} Fächer, also nur ${Math.ceil(ab.size / ab.pockets)} Seiten.`;
   $('slotHint').textContent = hint;
@@ -658,6 +777,7 @@ async function saveEntry() {
   else { const i = state.entries.findIndex((x) => x.id === e.id); if (i >= 0) state.entries[i] = e; }
   pruneSets();
   const lb = state.binders.find((x) => x.id === e.binderId);
+  if (isBack(e) && e.binderId) state.settings.promoBinder = e.binderId;
   lastPlace.binderId = e.binderId; lastPlace.page = lb && lb.auto ? '' : e.page;
   await save();
   $('dlg').close();
@@ -675,8 +795,7 @@ async function deleteEntry() {
 async function refreshOne() {
   const e = ui.form.e;
   try {
-    const c = await api('/' + e.lang + '/cards/' + encodeURIComponent(e.cardId));
-    Object.assign(e, pricesFromCard(c), { priceDate: today() });
+    updateFromCard(e, await getCard(e.cardId, e.lang));
     readForm(); toast('Preis aktualisiert (noch nicht gespeichert)');
   } catch (err) { toast('Preis konnte nicht geladen werden'); }
 }
@@ -693,7 +812,7 @@ function openBinderForm(binder) {
     <label for="bSize">Fächer im ganzen Ordner (leer = unbekannt)</label><input id="bSize" type="number" min="1" inputmode="numeric" value="${esc(b.size || '')}">
     <label for="bAuto">Seite und Fach</label><select id="bAuto">
       ${[['number', 'automatisch nach Kartennummer (Set-Ordner)'], ['free', 'automatisch nächstes freies Fach (Promo-Ordner)'], ['', 'von Hand eintragen']].map(([k, v]) => `<option value="${k}" ${k === (b.auto || '') ? 'selected' : ''}>${v}</option>`).join('')}</select>
-    <p class="muted">Nach Kartennummer: Für fehlende Karten bleibt das Fach frei. Vorder- und Rückseite eines Blatts zählen als zwei Seiten.</p>
+    <p class="muted">Nach Kartennummer: Für fehlende Karten bleibt das Fach frei. Promos und gestempelte Karten kommen auf die letzte Seite und füllen den Ordner von hinten nach vorn. Vorder- und Rückseite eines Blatts zählen als zwei Seiten.</p>
     ${b.auto === 'number' && (b.sets || []).length ? `<h2>Startseite je Set</h2>${b.sets.map((s, i) => `<div class="row"><div style="align-self:center">${esc(s.name)}</div>
       <div style="max-width:110px"><input class="bStart" data-i="${i}" aria-label="Startseite ${esc(s.name)}" type="number" min="1" step="1" inputmode="numeric" value="${esc(s.start)}"></div></div>`).join('')}` : ''}
     <div class="actions">
@@ -707,7 +826,7 @@ function openBinderForm(binder) {
     ev.preventDefault();
     const name = $('bName').value.trim();
     if (!name) return;
-    const oldPockets = b.pockets || 9, wasAuto = b.auto || '';
+    const oldSize = b.size || null, oldPockets = b.pockets || 9, wasAuto = b.auto || '';
     b.name = name;
     b.pockets = Math.max(1, parseInt($('bPockets').value, 10) || 9);
     b.auto = $('bAuto').value;
@@ -738,7 +857,7 @@ function openBinderForm(binder) {
         next = s.start + pagesOf(s.size, b.pockets);
       }
     }
-    if (b.auto === 'number' || (b.auto && (b.auto !== wasAuto || b.pockets !== oldPockets))) recalcBinder(b);
+    if (b.auto === 'number' || (b.auto && (b.auto !== wasAuto || b.pockets !== oldPockets))) recalcBinder(b, b.auto !== wasAuto || b.pockets !== oldPockets || b.size !== oldSize);
     if (ui.form.isNew) state.binders.push(b);
     await save(); $('dlg').close(); render();
   });
@@ -755,7 +874,7 @@ async function deleteBinder() {
 }
 function entryRow(e, showPlace) {
   const v = totalValue(e);
-  const sub = [e.setName, e.number ? 'Nr. ' + e.number : '', VARIANTS[e.variant] !== 'Normal' ? VARIANTS[e.variant] : '', e.cond].filter(Boolean).join(' · ');
+  const sub = [e.setName, e.number ? 'Nr. ' + e.number : '', VARIANTS[e.variant] !== 'Normal' ? VARIANTS[e.variant] : '', e.promo ? 'Promo/Stempel' : '', e.cond].filter(Boolean).join(' · ');
   return `<li><button class="item" data-action="editEntry" data-id="${esc(e.id)}">
     ${e.image ? `<img class="thumb" loading="lazy" alt="" src="${esc(img(e.image, 'low'))}">` : '<div class="thumb none">kein Bild</div>'}
     <div class="txt"><div class="name">${esc(e.name)}${e.qty > 1 ? ' <span class="muted">×' + e.qty + '</span>' : ''}</div>
@@ -785,6 +904,7 @@ function renderBinders() {
   const es = state.entries.filter((e) => e.binderId === open.id);
   const pageInfo = (p) => (open.auto === 'number' ? open.sets || [] : []).filter((s) => p >= s.start && p < s.start + pagesOf(s.size, open.pockets))
     .map((s) => { const a = (p - s.start) * open.pockets + 1; return ` · ${s.name} Nr. ${a}–${Math.min(a + open.pockets - 1, s.size)}`; }).join('');
+  const backPages = new Set(backEntries(open).map((x) => x.page));
   const pages = [...new Set(es.map((e) => (e.page === '' || e.page == null) ? 0 : e.page))].sort((a, b) => (a || 1e9) - (b || 1e9));
   box.innerHTML = `
     <div class="actions" style="margin:0 0 12px">
@@ -794,7 +914,7 @@ function renderBinders() {
     <h2>${esc(open.name)}</h2>
     ${open.size ? `<p class="muted">${esc(freeText(open).slice(3))}</p>` : ''}
     ${es.length ? '' : '<p class="muted">In diesem Ordner sind noch keine Karten einsortiert.</p>'}
-    ${pages.map((p) => `<div class="pagehead">${p ? 'Seite ' + p + esc(pageInfo(p)) : 'Ohne Seitenangabe'}</div>
+    ${pages.map((p) => `<div class="pagehead">${p ? 'Seite ' + p + esc(pageInfo(p) + (backPages.has(p) ? ' · Promos' : '')) : 'Ohne Seitenangabe'}</div>
       <ul class="list">${es.filter((e) => ((e.page === '' || e.page == null) ? 0 : e.page) === p)
         .sort((a, b) => (a.slot || 1e9) - (b.slot || 1e9))
         .map((e) => entryRow({ ...e, setName: (e.slot ? 'Fach ' + e.slot : 'ohne Fach') + (e.setName ? ' · ' + e.setName : '') }, false)).join('')}</ul>`).join('')}`;
@@ -819,16 +939,24 @@ function ownedSets() {
 async function loadSetCards(lang, setId) {
   const key = lang + '|' + setId;
   if (ui.setCards[key]) return ui.setCards[key];
-  const dbKey = 'setcards-' + key, cached = await kvGet(dbKey).catch(() => null);
+  const dbKey = 'setcards2-' + key, cached = await kvGet(dbKey).catch(() => null);
   if (cached && Date.now() - cached.t < 3 * 864e5) { ui.setCards[key] = cached.data; return cached.data; }
   try {
     const s = await api('/' + lang + '/sets/' + encodeURIComponent(setId));
-    const data = {
-      name: s.name, official: (s.cardCount && s.cardCount.official) || null,
-      cards: (s.cards || []).map((c) => ({ id: c.id, localId: String(c.localId ?? ''), name: c.name, image: c.image || '' }))
-    };
+    const slim = (c) => ({ id: c.id, localId: String(c.localId ?? ''), name: c.name, image: c.image || '' });
+    const cards = (s.cards || []).map(slim);
+    let complete = true;
+    if (lang !== 'en') {
+      try {
+        const known = new Set(cards.map((c) => c.id)), en = await api('/en/sets/' + encodeURIComponent(setId));
+        (en.cards || []).filter((c) => !known.has(c.id)).forEach((c) => cards.push({ ...slim(c), en: true }));
+      } catch (err) { complete = /HTTP 404/.test(err.message); } // Set gibt es nicht auf Englisch, z. B. japanische Sets
+      const no = (c) => /^\d+$/.test(c.localId) ? +c.localId : 1e9;
+      cards.sort((a, b) => no(a) - no(b));
+    }
+    const data = { name: s.name, official: (s.cardCount && s.cardCount.official) || null, cards };
     ui.setCards[key] = data;
-    kvSet(dbKey, { t: Date.now(), data }).catch(() => {});
+    if (complete) kvSet(dbKey, { t: Date.now(), data }).catch(() => {}); else setTimeout(() => { delete ui.setCards[key]; }, 6e4);
     return data;
   } catch (err) {
     if (cached) { ui.setCards[key] = cached.data; return cached.data; }
@@ -897,7 +1025,7 @@ function renderSets() {
         return `<button class="tile ${own ? 'owned' : 'missing'}" ${own ? `data-action="editEntry" data-id="${esc(own.entryId)}"` : `data-action="pickCard" data-id="${esc(c.id)}" data-lang="${esc(open.lang)}"`}>
           ${own ? `<span class="badge">×${own.qty}</span>` : ''}
           ${c.image ? `<img loading="lazy" alt="" src="${esc(img(c.image, 'low'))}">` : '<div class="ph">kein Bild</div>'}
-          <div><strong>${esc(c.name)}</strong></div><div class="muted">Nr. ${esc(c.localId)}</div></button>`;
+          <div><strong>${esc(c.name)}</strong></div><div class="muted">Nr. ${esc(c.localId)}</div>${c.en ? EN_TAG : ''}</button>`;
       }).join('')}</div>`;
     $('onlyMissing').addEventListener('change', (ev) => { ui.onlyMissing = ev.target.checked; renderSets(); });
   }).catch(() => {
@@ -927,7 +1055,7 @@ function quickTile(c) {
     ${n || rv ? `<span class="badge">${[n ? n + '×' : '', rv ? rv + '× R' : ''].filter(Boolean).join(' + ')}</span>` : ''}
     <button class="plus" data-action="quickAdd" data-id="${esc(c.id)}" data-kind="n" aria-label="${esc(c.name)} hinzufügen">
       ${c.image ? `<img loading="lazy" alt="" src="${esc(img(c.image, 'low'))}">` : '<div class="ph">kein Bild</div>'}
-      <div><strong>${esc(c.name)}</strong></div><div class="muted">Nr. ${esc(c.localId)}${own ? ` · schon ${own}×` : ''}</div></button>
+      <div><strong>${esc(c.name)}</strong></div><div class="muted">Nr. ${esc(c.localId)}${own ? ` · schon ${own}×` : ''}</div>${c.en ? EN_TAG : ''}</button>
     <div class="qbtns"><button data-action="quickSub" data-id="${esc(c.id)}" ${n || rv ? '' : 'disabled'} aria-label="${esc(c.name)} eins weniger">−1</button>
       <button data-action="quickAdd" data-id="${esc(c.id)}" data-kind="r" aria-label="${esc(c.name)} als Reverse Holo">+1 Reverse</button></div></div>`;
 }
@@ -946,6 +1074,7 @@ function renderQuick() {
         <div><label for="qBinder">Ordner für alle</label><select id="qBinder"><option value="">– kein Ordner –</option>${state.binders.map((b) => `<option value="${esc(b.id)}" ${b.id === q.binderId ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
         <div><label for="qCond">Zustand für alle</label><select id="qCond">${CONDITIONS.map((c) => `<option value="${c[0]}" ${c[0] === (q.cond || 'NM') ? 'selected' : ''}>${c[1]}</option>`).join('')}</select></div>
       </div>
+      ${isPromo(probe) ? '' : `<label class="check"><input type="checkbox" id="qPromo" ${q.promo ? 'checked' : ''}> Alle sind Promo/Stempel-Karten (kommen im Ordner nach hinten)</label>`}
       <p class="muted">Karten in anderem Zustand am besten in einem eigenen Durchgang erfassen.</p>
       ${q.setId === '30th-c' ? '<p class="warn">Achtung: In diesem Set zählt die Datenbank 1–30. Die aufgedruckte Nummer passt nicht. Karten hier besser nach Namen anklicken.</p>' : ''}
     </div>
@@ -961,6 +1090,7 @@ function renderQuick() {
     <div class="grid" id="qGrid">${q.cards.map(quickTile).join('')}</div>`;
   $('qBinder').addEventListener('change', () => { q.binderId = $('qBinder').value; });
   $('qCond').addEventListener('change', () => { q.cond = $('qCond').value; });
+  if ($('qPromo')) $('qPromo').addEventListener('change', () => { q.promo = $('qPromo').checked; });
   $('qInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); quickType(); } });
   quickSummary();
 }
@@ -1015,7 +1145,7 @@ async function quickSave() {
     while (next < ids.length) {
       const id = ids[next++];
       for (let t = 0; t < 2 && !loaded.has(id); t++) {
-        try { loaded.set(id, await api('/' + q.lang + '/cards/' + encodeURIComponent(id))); }
+        try { loaded.set(id, await getCard(id, q.lang)); }
         catch (err) { await new Promise((z) => setTimeout(z, 400)); }
       }
       $('qSum').textContent = `Lade Preise: ${++count} von ${ids.length} …`;
@@ -1034,13 +1164,15 @@ async function quickSave() {
       else if (e.variant === 'reverse') e.variant = 'normal';
       const odd = kind === 'r' && e.variantsAvail.length > 0 && !e.variantsAvail.includes('reverse');
       e.cond = q.cond; e.binderId = q.binderId; e.qty = n;
-      const same = state.entries.find((x) => x.cardId === e.cardId && x.lang === e.lang && x.variant === e.variant && x.cond === e.cond && (x.binderId || '') === e.binderId && !x.graded);
+      if (q.promo) e.promo = true;
+      const same = state.entries.find((x) => x.cardId === e.cardId && x.lang === e.lang && x.variant === e.variant && x.cond === e.cond && !!x.promo === !!e.promo && (x.binderId || '') === e.binderId && !x.graded);
       if (same) { same.qty = (same.qty || 1) + n; done.push({ e: same, n, added: true, odd }); }
       else { applyAuto(b, e); state.entries.push(e); done.push({ e, n, added: false, odd }); }
       q.picks.delete(id + '|' + kind);
     }
   }
   countChanges(done.length);
+  if (q.binderId && done.some((d) => isBack(d.e))) state.settings.promoBinder = q.binderId;
   lastPlace.binderId = q.binderId; lastPlace.page = '';
   await save();
   q.busy = false; q.done = { list: done, failed };
@@ -1101,7 +1233,7 @@ async function tradeListData() {
 function haveLine(g, values) {
   const e = g.e, v = g.unknown && !g.trade ? null : g.trade / g.spare;
   const conds = [...new Set(g.es.map((x) => x.cond))].join('/');
-  return [`${g.spare}× ${e.name}`, e.setName, e.number ? 'Nr. ' + e.number : '', e.variant !== 'normal' ? VARIANTS[e.variant] || e.variant : '',
+  return [`${g.spare}× ${e.name}`, e.setName, e.number ? 'Nr. ' + e.number : '', e.variant !== 'normal' ? VARIANTS[e.variant] || e.variant : '', e.promo ? 'Promo/Stempel' : '',
     e.lang !== 'de' ? LANGS[e.lang] || e.lang : '', conds, values && v !== null ? 'je ca. ' + EUR.format(v) : ''].filter(Boolean).join(' · ');
 }
 async function tradeFile() {
@@ -1135,7 +1267,7 @@ function renderCollection() {
     if (bf === '-' && e.binderId && binderName(e.binderId)) return false;
     if (bf && bf !== '-' && e.binderId !== bf) return false;
     if (!q) return true;
-    return [e.name, e.setName, e.number, e.note, e.cardId].some((f) => String(f || '').toLowerCase().includes(q));
+    return [e.name, e.enName, e.setName, e.number, e.note, e.cardId].some((f) => String(f || '').toLowerCase().includes(q));
   });
   const place = (e) => [binderName(e.binderId) || '￿', String(e.page || 99999).padStart(5, '0'), String(e.slot || 99999).padStart(5, '0')].join('|');
   if (sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'de'));
@@ -1166,7 +1298,7 @@ function tradeGroups() {
   const map = new Map();
   for (const e of state.entries) {
     const id = e.cardId || [e.name, e.setName, normNo(e.number)].join('/').toLowerCase();
-    const k = [e.lang, id, e.variant].join('|');
+    const k = [e.lang, id, e.variant, e.promo ? 'promo' : ''].join('|');
     if (!map.has(k)) map.set(k, []);
     map.get(k).push(e);
   }
@@ -1195,7 +1327,7 @@ function renderTrade() {
       <div class="muted">Je Karte bleibt ein Exemplar in der Sammlung.${list.some((g) => g.unknown) ? ' Karten ohne bekannten Preis zählen mit 0 €.' : ''}</div>`;
   $('tradeList').innerHTML = list.map((g) => {
     const e = g.e, one = g.es.length === 1;
-    const sub = [e.setName, e.number ? 'Nr. ' + e.number : '', e.variant !== 'normal' ? VARIANTS[e.variant] || e.variant : '', one ? e.cond : ''].filter(Boolean).join(' · ');
+    const sub = [e.setName, e.number ? 'Nr. ' + e.number : '', e.variant !== 'normal' ? VARIANTS[e.variant] || e.variant : '', e.promo ? 'Promo/Stempel' : '', one ? e.cond : ''].filter(Boolean).join(' · ');
     const money = (v) => g.unknown && !v ? '–' : 'ca. ' + EUR.format(v);
     return `<li><button class="item" data-action="editEntry" data-id="${esc(e.id)}">
       ${e.image ? `<img class="thumb" loading="lazy" alt="" src="${esc(img(e.image, 'low'))}">` : '<div class="thumb none">kein Bild</div>'}
@@ -1255,11 +1387,11 @@ async function exportJson() {
   render(); toast('Backup-Datei erstellt');
 }
 function exportCsv() {
-  const head = ['Name', 'Set', 'Nummer', 'Sprache', 'Variante', 'Zustand', 'Anzahl', 'Ordner', 'Seite', 'Fach', 'Wert je Karte', 'Wert gesamt', 'Erfasst am', 'Notiz', 'Karten-ID', 'Bewerten'];
+  const head = ['Name', 'Set', 'Nummer', 'Sprache', 'Variante', 'Zustand', 'Anzahl', 'Ordner', 'Seite', 'Fach', 'Wert je Karte', 'Wert gesamt', 'Erfasst am', 'Notiz', 'Karten-ID', 'Bewerten', 'Promo'];
   const de = (n) => n === null ? '' : n.toFixed(2).replace('.', ',');
   const cell = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
   const rows = state.entries.map((e) => [e.name, e.setName, e.number, LANGS[e.lang] || e.lang, VARIANTS[e.variant] || e.variant, e.cond, e.qty,
-    binderName(e.binderId), e.page, e.slot, de(unitValue(e)), de(totalValue(e)), fmtDate(e.added), e.note, e.cardId || '', GRADE_LABEL[gradeAdvice(e)] || ''].map(cell).join(';'));
+    binderName(e.binderId), e.page, e.slot, de(unitValue(e)), de(totalValue(e)), fmtDate(e.added), e.note, e.cardId || '', GRADE_LABEL[gradeAdvice(e)] || '', isBack(e) ? 'ja' : ''].map(cell).join(';'));
   download(fileStem() + '.csv', '﻿' + [head.map(cell).join(';'), ...rows].join('\r\n'), 'text/csv;charset=utf-8');
 }
 async function importJson(file) {
@@ -1279,8 +1411,8 @@ async function refreshPrices() {
     const [lang, id] = keys[i].split('|');
     $('priceProgress').textContent = `Aktualisiere ${i + 1} von ${keys.length} …`;
     try {
-      const p = pricesFromCard(await api('/' + lang + '/cards/' + encodeURIComponent(id)));
-      state.entries.forEach((e) => { if (e.cardId === id && e.lang === lang) Object.assign(e, p, { priceDate: today() }); });
+      const c = await getCard(id, lang);
+      state.entries.forEach((e) => { if (e.cardId === id && e.lang === lang) updateFromCard(e, c); });
       ok++;
     } catch (err) { fail++; }
     await new Promise((r) => setTimeout(r, 150)); // Rücksicht auf den kostenlosen Dienst
