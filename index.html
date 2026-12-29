@@ -454,21 +454,37 @@ async function showResults(cards, lang, info) {
       <div class="muted">Nr. ${esc(c.localId ?? '')}</div>${c.en ? EN_TAG : ''}
     </button>`).join('');
 }
+// Tolerante Namenssuche: Bindestriche, Leerzeichen und Groß-/Kleinschreibung sind egal ("Mega-Irokex ex" = "Mega-Irokex-ex")
+function words(t) { return String(t || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean); }
+function matchWords(text, qs) {
+  const ws = words(text);
+  return qs.every((w) => w.length <= 2 ? ws.includes(w) : ws.some((x) => x.includes(w))); // kurze Zusätze wie ex, V, GX nur als ganzes Wort
+}
+// "Mega-Irokex ex 135/217" → Name und Nummer trennen
+function splitQuery(q) {
+  const m = q.match(/(?:^|\s)([a-z]{0,4}\d+)\s*\/\s*[a-z]{0,4}\d+\s*$/i);
+  return { name: m ? q.slice(0, m.index).trim() : q.trim(), no: m ? normNo(m[1]) : '' };
+}
+async function cardsByName(name, lang) {
+  const qs = words(name), main = qs.slice().sort((a, b) => b.length - a.length)[0];
+  if (!main) return { hits: [], raw: [] };
+  const raw = await api('/' + lang + '/cards?name=' + encodeURIComponent(main));
+  return { hits: raw.filter((c) => matchWords(c.name, qs)), raw };
+}
 // Karten, die es in der gewählten Sprache nur in der englischen Datenbank gibt
-async function missingByName(q, lang, own) {
+async function missingByName(q, lang, own, raw) {
   if (lang === 'en') return [];
   try {
-    let term = q;
+    let term = null;
     if (own.length) { // englischen Namen über eine gefundene Karte ermitteln (kürzester Name passt am besten)
       const seeds = own.slice().sort((a, b) => a.name.length - b.name.length).slice(0, 4);
-      term = null;
       for (const c of seeds) { try { term = (await api('/en/cards/' + encodeURIComponent(c.id))).name; break; } catch (err) { /* nächste */ } }
       if (!term) return [];
     }
-    const known = new Set(own.map((c) => c.id)), sets = new Set((await loadSets(lang)).map((x) => x.id));
-    const word = new RegExp('(^|[^\\p{L}])' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\p{L}])', 'iu');
-    return (await api('/en/cards?name=' + encodeURIComponent(term)))
-      .filter((c) => !known.has(c.id) && sets.has(setIdOf(c)) && word.test(c.name)).map((c) => ({ ...c, en: true }));
+    const known = new Set(raw.map((c) => c.id)), sets = new Set((await loadSets(lang)).map((x) => x.id));
+    const word = term && new RegExp('(^|[^\\p{L}])' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\p{L}])', 'iu');
+    const found = term ? (await api('/en/cards?name=' + encodeURIComponent(term))).filter((c) => word.test(c.name)) : (await cardsByName(q, 'en')).hits;
+    return found.filter((c) => !known.has(c.id) && sets.has(setIdOf(c))).map((c) => ({ ...c, en: true }));
   } catch (err) { return []; }
 }
 async function searchName() {
@@ -476,8 +492,10 @@ async function searchName() {
   if (q.length < 2) { toast('Bitte mindestens 2 Zeichen eingeben'); return; }
   $('searchInfo').textContent = 'Suche läuft …'; $('results').innerHTML = '';
   try {
-    const own = await api('/' + lang + '/cards?name=' + encodeURIComponent(q));
-    const cards = own.concat(await missingByName(q, lang, own));
+    const { name, no } = splitQuery(q), { hits, raw } = await cardsByName(name, lang);
+    let cards = hits.concat(await missingByName(name, lang, hits, raw));
+    const exact = no ? cards.filter((c) => normNo(c.localId) === no) : [];
+    if (exact.length) cards = exact;
     showResults(cards, lang, cards.length + ' Treffer für „' + q + '“.');
   } catch (err) { $('searchInfo').textContent = 'Suche fehlgeschlagen. Besteht eine Internetverbindung?'; }
 }
@@ -1267,7 +1285,7 @@ function renderCollection() {
     if (bf === '-' && e.binderId && binderName(e.binderId)) return false;
     if (bf && bf !== '-' && e.binderId !== bf) return false;
     if (!q) return true;
-    return [e.name, e.enName, e.setName, e.number, e.note, e.cardId].some((f) => String(f || '').toLowerCase().includes(q));
+    return [e.name, e.enName, e.setName, e.number, e.note, e.cardId].some((f) => String(f || '').toLowerCase().includes(q)) || (words(q).length > 0 && matchWords([e.name, e.enName, e.setName, e.number].join(' '), words(q)));
   });
   const place = (e) => [binderName(e.binderId) || '￿', String(e.page || 99999).padStart(5, '0'), String(e.slot || 99999).padStart(5, '0')].join('|');
   if (sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'de'));
@@ -1314,7 +1332,7 @@ function tradeGroups() {
 }
 function renderTrade() {
   const all = tradeGroups(), q = $('tSearch').value.trim().toLowerCase(), sort = $('tSort').value;
-  const list = all.filter((g) => !q || [g.e.name, g.e.setName, g.e.number].some((f) => String(f || '').toLowerCase().includes(q)));
+  const list = all.filter((g) => !q || [g.e.name, g.e.setName, g.e.number].some((f) => String(f || '').toLowerCase().includes(q)) || (words(q).length > 0 && matchWords([g.e.name, g.e.setName, g.e.number].join(' '), words(q))));
   const byName = (a, b) => a.e.name.localeCompare(b.e.name, 'de');
   if (sort === 'name') list.sort(byName);
   else if (sort === 'set') list.sort((a, b) => (a.e.setName || '').localeCompare(b.e.setName || '', 'de') || String(a.e.number || '').localeCompare(String(b.e.number || ''), 'de', { numeric: true }));
