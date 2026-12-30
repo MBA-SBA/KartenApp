@@ -1,0 +1,1869 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TEST Kartenordner</title>
+<meta name="theme-color" content="#1f3a5f">
+<link rel="icon" href="../icon-192.png">
+<style>
+:root{
+  --bg:#f3f4f7; --card:#fff; --ink:#1b2430; --muted:#5d6878; --line:#d9dde4;
+  --brand:#1f3a5f; --brand-ink:#fff; --accent:#b97d00; --danger:#b3261e; --ok:#1c6b3a;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#12161c; --card:#1c222b; --ink:#e8ecf2; --muted:#9aa5b5; --line:#313a47;
+    --brand:#16283f; --accent:#f0b429; --danger:#ff8a80; --ok:#7bd49a; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);
+  display:flex;flex-direction:column}
+header{background:var(--brand);color:var(--brand-ink);padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top))}
+header h1{margin:0;font-size:1.15rem}
+header p{margin:2px 0 0;font-size:.9rem;opacity:.9}
+main{flex:1;overflow-y:auto;padding:12px 12px 24px;max-width:900px;width:100%;margin:0 auto}
+nav{display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;color:var(--muted);padding:10px 4px;font:inherit;font-size:.85rem;min-height:52px}
+@media(max-width:430px){nav button{font-size:.72rem;padding:10px 1px}}
+nav button[aria-current="page"]{color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 var(--accent)}
+section[hidden]{display:none}
+h2{font-size:1.05rem;margin:16px 0 8px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+label{display:block;font-size:.85rem;color:var(--muted);margin:8px 0 3px}
+input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);
+  border-radius:8px;padding:10px;min-height:44px}
+textarea{min-height:64px}
+button.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;
+  padding:10px 14px;min-height:44px;cursor:pointer}
+button.primary{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:600}
+button.danger{color:var(--danger);border-color:var(--danger)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.row>*{flex:1;min-width:120px}
+.row>.fit{flex:0 0 auto;min-width:0}
+.muted{color:var(--muted);font-size:.88rem}
+.warn{color:var(--accent);font-size:.9rem}
+.list{list-style:none;margin:0;padding:0}
+.item{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:8px;margin-bottom:8px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.item .txt{flex:1;min-width:0}
+.item .name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .val{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.thumb{width:46px;height:64px;object-fit:contain;border-radius:4px;background:var(--bg);flex:0 0 auto}
+.thumb.none{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.7rem;border:1px dashed var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center;font:inherit;
+  color:inherit;cursor:pointer;font-size:.8rem}
+.tile img,.tile .ph{width:100%;aspect-ratio:63/88;object-fit:contain;border-radius:4px;background:var(--bg)}
+.tile .ph{display:flex;align-items:center;justify-content:center;color:var(--muted)}
+dialog{border:0;border-radius:12px;padding:0;width:min(560px,96vw);max-height:92vh;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog form{padding:14px;overflow-y:auto;max-height:92vh}
+dialog h2{margin-top:0}
+.formhead{display:flex;gap:12px;align-items:flex-start}
+.formhead img{width:96px;border-radius:6px;background:var(--bg)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.actions .spacer{flex:1}
+.valuebox{background:var(--bg);border-radius:8px;padding:10px;margin-top:10px;font-variant-numeric:tabular-nums}
+#toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;
+  border-radius:20px;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:10}
+#toast.show{opacity:1}
+.pagehead{font-weight:700;margin:14px 0 6px}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:6px}
+.bar>span{display:block;height:100%;background:var(--ok)}
+.tile{position:relative}
+.tile.missing{border-style:dashed}
+.tile.missing img,.tile.missing .ph{filter:grayscale(1);opacity:.35}
+.tile .badge{position:absolute;top:4px;right:4px;background:var(--ok);color:#fff;border-radius:10px;padding:1px 7px;font-size:.75rem;font-weight:700}
+.check{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:.95rem;color:var(--ink)}
+.check input{width:auto;min-height:0}
+.check[hidden]{display:none}
+.placebox{border:2px solid #b97a00;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:1.25rem;font-weight:700;text-align:center;color:var(--ink)}
+.placebox[hidden]{display:none}
+.gradebox{border-radius:10px;padding:10px 12px;margin:10px 0;border:1px solid #b97a00}
+.gradebox[hidden]{display:none}
+.gtag{display:inline-block;font-size:.75rem;font-weight:700;border-radius:6px;padding:1px 7px;margin-top:3px;border:1px solid #1e7a3c;color:#fff;background:#1e7a3c}
+.gtag.maybe{background:none;color:var(--ink);border-color:#b97a00}
+.qbar{position:sticky;top:-12px;z-index:3}
+.qtile{display:flex;flex-direction:column;gap:4px}
+.qtile.picked{border:2px solid var(--ok)}
+.qtile .plus{border:0;background:none;color:inherit;font:inherit;padding:0;cursor:pointer}
+.qtile .qbtns{display:flex;gap:4px}
+.qtile .qbtns button{flex:1;min-height:32px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:.78rem;padding:2px;cursor:pointer}
+.kk{width:100%;border-collapse:collapse;font-size:.92rem;margin:6px 0 14px}
+.kk th,.kk td{text-align:left;vertical-align:top;padding:6px 8px 6px 0;border-bottom:1px solid var(--line)}
+.kk .sy{white-space:nowrap;font-size:1.05rem}
+.kk .g{color:#d19a00}.kk .s{color:#8d99a8}.kk .pk{color:#e0569b}.kk .gr{color:#3fa66b}
+details.box summary{font-weight:700;cursor:pointer;min-height:32px}
+.gtag.done{background:none;color:var(--ink);border-color:currentColor}
+:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Kartenordner – Testversion</h1>
+  <p id="summary">–</p>
+  <p id="syncLine" hidden></p>
+</header>
+
+<main>
+  <div id="testHint"></div>
+  <div id="syncHint"></div>
+  <div id="backupHint"></div>
+  <!-- Sammlung -->
+  <section id="tab-sammlung">
+    <div class="row">
+      <div><label for="fSearch">Suchen</label><input id="fSearch" type="search" placeholder="Name, Set oder Nummer"></div>
+      <div><label for="fBinder">Ordner</label><select id="fBinder"></select></div>
+      <div><label for="fSort">Sortierung</label>
+        <select id="fSort">
+          <option value="added">Neueste zuerst</option>
+          <option value="name">Name</option>
+          <option value="value">Wert (hoch → niedrig)</option>
+          <option value="place">Ablageort</option>
+        </select></div>
+    </div>
+    <label class="check"><input type="checkbox" id="fGrade"> Nur Karten mit Empfehlung zum Bewerten</label>
+    <p class="muted" id="listInfo"></p>
+    <ul class="list" id="entryList"></ul>
+  </section>
+
+  <!-- Hinzufügen -->
+  <section id="tab-neu" hidden>
+    <div id="quickView" hidden></div>
+    <div id="searchView">
+    <div class="box">
+      <label for="sLang">Sprache der Karte</label>
+      <select id="sLang"></select>
+      <h2>Nach Name suchen</h2>
+      <div class="row">
+        <div><label for="sName">Kartenname (in der Sprache der Karte)</label><input id="sName" type="search" placeholder="z. B. Glurak" enterkeyhint="search"></div>
+        <button class="btn primary fit" data-action="searchName">Suchen</button>
+      </div>
+      <h2>Nach Set und Nummer suchen</h2>
+      <div class="row">
+        <div><label for="sSet">Set</label><select id="sSet"><option value="">Sets werden geladen …</option></select></div>
+        <div style="max-width:140px"><label for="sNum">Nummer (optional)</label><input id="sNum" inputmode="text" placeholder="z. B. 25"></div>
+        <button class="btn primary fit" data-action="searchSet">Anzeigen</button>
+      </div>
+      <div class="actions"><button class="btn primary" data-action="quickFromForm">Schnellerfassung für dieses Set</button></div>
+      <p class="muted">Schnellerfassung: viele Karten eines Sets nacheinander eintippen oder anklicken und gemeinsam speichern.</p>
+      <p class="muted">Die Nummer steht unten auf der Karte, z. B. „025/165“. Eingabe mit oder ohne Schrägstrich. Ausnahme: Nachdrucke wie die „Klassische Sammlung“ führt die Datenbank unter eigenen Nummern; dort am besten nach Name suchen und auf den Set-Namen achten.</p>
+      <div class="actions"><button class="btn" data-action="manualCard">Karte ohne Datenbank anlegen</button></div>
+    </div>
+    <p class="muted" id="searchInfo"></p>
+    <div class="grid" id="results"></div>
+    </div>
+  </section>
+
+  <!-- Ordner -->
+  <!-- Sets -->
+  <section id="tab-sets" hidden>
+    <div id="setView"></div>
+  </section>
+
+  <section id="tab-tausch" hidden>
+    <div class="row">
+      <div><label for="tSearch">Suchen</label><input id="tSearch" type="search" placeholder="Name, Set oder Nummer"></div>
+      <div><label for="tSort">Sortierung</label><select id="tSort">
+        <option value="value">Tauschwert</option><option value="name">Name</option><option value="set">Set und Nummer</option></select></div>
+    </div>
+    <div class="valuebox" id="tradeSum"></div>
+    <div class="actions" style="margin:0 0 12px"><button class="btn primary" data-action="openTradeList">Tauschliste fürs Handy</button></div>
+    <ul class="list" id="tradeList"></ul>
+  </section>
+
+  <section id="tab-ordner" hidden>
+    <div id="binderView"></div>
+  </section>
+
+  <!-- Mehr -->
+  <section id="tab-mehr" hidden>
+    <details class="box" id="kartenkunde">
+      <summary>Kartenarten erkennen</summary>
+      <p class="muted">Das kleine Symbol unten auf der Karte neben der Nummer verrät, wie selten sie ist.</p>
+      <h2>Symbole und Seltenheit</h2>
+      <table class="kk"><thead><tr><th>Symbol</th><th>Name</th><th>Was es ist</th></tr></thead><tbody>
+        <tr><td><span class="sy">●</span><br>schwarzer Kreis</td><td>Common (häufig)</td><td>Einfache Karte</td></tr>
+        <tr><td><span class="sy">◆</span><br>schwarze Raute</td><td>Uncommon (nicht so häufig)</td><td>Etwas seltener</td></tr>
+        <tr><td><span class="sy">★</span><br>1 schwarzer Stern</td><td>Rare (selten)</td><td>Seltene Karte</td></tr>
+        <tr><td><span class="sy">★★</span><br>2 schwarze Sterne</td><td>Double Rare (doppelselten)</td><td>Normale Pokémon-ex</td></tr>
+        <tr><td><span class="sy"><span class="s">★★</span></span><br>2 silberne Sterne</td><td>Ultra Rare</td><td>Meist ganzflächiges Bild</td></tr>
+        <tr><td><span class="sy"><span class="g">★</span></span><br>1 goldener Stern</td><td>Illustration Rare</td><td>Großes Bild, Pokémon ohne „ex“</td></tr>
+        <tr><td><span class="sy"><span class="g">★★</span></span><br>2 goldene Sterne</td><td>Special Illustration Rare</td><td>Großes Bild, ex oder Unterstützer</td></tr>
+        <tr><td><span class="sy"><span class="g">★★★</span></span><br>3 goldene Sterne</td><td>Hyper Rare</td><td>Goldkarten aus „Karmesin &amp; Purpur“</td></tr>
+        <tr><td><span class="sy"><span class="pk">★</span><span class="gr">★</span></span><br>pink und grün</td><td>Mega Attack Rare</td><td>Mega-ex im Pop-Art-Stil</td></tr>
+        <tr><td><span class="sy"><span class="g">✦</span></span><br>goldener Stern, schwarzer Rand</td><td>Mega Hyper Rare</td><td>Goldene Mega-ex</td></tr></tbody></table>
+      <p class="muted">Ist die Nummer größer als die Setgröße, z. B. 147/128, ist es eine Secret Rare.</p>
+      <h2>Besonderheiten der 30-Jahre-Edition</h2>
+      <table class="kk"><thead><tr><th>Karte</th><th>Woran man sie erkennt</th><th>Anzahl</th></tr></thead><tbody>
+        <tr><td>Mew R, G und B</td><td>R/RGB, G/RGB oder B/RGB statt einer Nummer, sehr selten</td><td>3</td></tr>
+        <tr><td>Pikachu Rare</td><td>Pikachu mit 30 verschiedenen Bildern, eines in jedem Booster</td><td>30</td></tr>
+        <tr><td>Futuristic Rare</td><td>Eigene Stufe, Nummer über 128</td><td>2</td></tr>
+        <tr><td>Klassische Sammlung</td><td>Nachdruck alter Karten mit Goldrand und alter Nummer</td><td>30</td></tr>
+        <tr><td>Basis-Energien</td><td>Glänzend, nicht im Hauptset mitgezählt</td><td>8</td></tr></tbody></table>
+      <p class="muted">In dieser Edition glänzt jede Karte. Reverse Holos gibt es hier nicht.</p>
+      <h2>Holo, Promo und Stempel: Wohin damit?</h2>
+      <table class="kk"><thead><tr><th>Art</th><th>Woran man sie erkennt</th><th>Unser Platz</th></tr></thead><tbody>
+        <tr><td>Holo</td><td>Das Bild glänzt</td><td>Set-Ordner</td></tr>
+        <tr><td>Reverse Holo</td><td>Die Karte glänzt um das Bild herum</td><td>Set-Ordner, gleiches Fach wie die normale Karte</td></tr>
+        <tr><td>Promo</td><td>Schwarzer Stern mit „PROMO“, eigene Nummer</td><td>Set-Ordner, von hinten nach vorn</td></tr>
+        <tr><td>Gestempelte Karte</td><td>Normale Nummer mit zusätzlichem Aufdruck</td><td>Set-Ordner, von hinten nach vorn; Häkchen „Promo/Stempel“ setzen</td></tr></tbody></table>
+    </details>
+    <div class="box">
+      <h2 style="margin-top:0">Backup</h2>
+      <p class="muted" id="backupInfo"></p>
+      <div class="actions">
+        <button class="btn primary" data-action="exportJson">Backup speichern</button>
+        <button class="btn" data-action="importJson">Backup einlesen</button>
+        <button class="btn" data-action="exportCsv">Tabelle für Excel (CSV)</button>
+      </div>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+      <p class="muted" id="storeInfo"></p>
+    </div>
+    <div class="box">
+      <h2 style="margin-top:0">Online-Speicherung (SeaTable)</h2>
+      <div id="syncOff">
+        <p class="muted">Freiwillig. Die Sammlung wird dann in deiner SeaTable-Base gespeichert und ist auf jedem Gerät verfügbar, auf dem du denselben Schlüssel einträgst. Den Schlüssel erzeugst du in SeaTable: neue, leere Base anlegen, auf der Startseite das Menü dieser Base öffnen, unter „Erweitert“ den Punkt „API-Token“ wählen und einen Token mit Lese- und Schreibrecht anlegen.</p>
+        <label for="syncToken">Schlüssel (API-Token der Base)</label>
+        <input id="syncToken" type="password" autocomplete="off" spellcheck="false">
+        <div class="actions"><button class="btn primary" data-action="syncConnect">Verbinden</button></div>
+        <p class="muted" id="syncMsg" role="status"></p>
+        <p class="muted">Der Schlüssel bleibt in diesem Browser und steht nicht im Backup. Wer ihn hat, kann diese eine Base öffnen und ändern. In SeaTable lässt er sich jederzeit löschen.</p>
+      </div>
+      <div id="syncOn" hidden>
+        <p id="syncState"></p>
+        <div class="actions"><button class="btn primary" id="syncNow" data-action="syncNow">Jetzt abgleichen</button><button class="btn" data-action="syncDisconnect">Verbindung trennen</button></div>
+        <p class="muted">Der Abgleich läuft beim Öffnen und kurz nach Änderungen von selbst. In SeaTable kannst du Anzahl, Zustand, Eigener Wert und Notiz auch direkt ändern. Andere Spalten bitte nur in der App ändern.</p>
+        <p class="muted" id="syncCalls"></p>
+      </div>
+    </div>
+    <div class="box">
+      <h2 style="margin-top:0">Preise</h2>
+      <p class="muted">Richtwerte stammen von Cardmarket (über TCGdex), gelten für gut erhaltene Karten und werden nach Zustand grob abgewertet. Sie sind eine Orientierung, kein Verkaufspreis.</p>
+      <div class="actions"><button class="btn" data-action="refreshPrices">Alle Preise aktualisieren</button></div>
+      <p class="muted" id="priceProgress"></p>
+    </div>
+    <div class="box">
+      <h2 style="margin-top:0">Einstellungen</h2>
+      <label for="setOwner">Name der Sammlung (erscheint im Dateinamen des Backups)</label>
+      <input id="setOwner" placeholder="z. B. Opa">
+      <label for="setGrade">Bewerten lassen empfehlen ab Kartenwert in €</label>
+      <input id="setGrade" type="number" min="1" step="1" inputmode="numeric">
+      <p class="muted">Ab der Hälfte dieses Werts erscheint „Grenzfall“. Die Empfehlung ist eine grobe Faustregel. Sie kennt weder die Note, die deine Karte bekäme, noch die Preise bewerteter Karten.</p>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-tab="sammlung" aria-current="page">Sammlung</button>
+  <button data-tab="neu">Hinzufügen</button>
+  <button data-tab="sets">Sets</button>
+  <button data-tab="ordner">Ordner</button>
+  <button data-tab="tausch">Tausch</button>
+  <button data-tab="mehr">Mehr</button>
+</nav>
+
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+const API = 'https://api.tcgdex.net/v2';
+// Testseite unter …/test/: eigener Speicher, die echte Sammlung bleibt unberührt
+const TEST = /\/test\//.test(location.pathname);
+// Kürzel, Bezeichnung, grober Abwertungsfaktor gegenüber dem Richtwert (eigene Annahme, keine Marktdaten)
+const CONDITIONS = [
+  ['NM', 'Near Mint – fast wie neu', 1],
+  ['MT', 'Mint – wie neu', 1],
+  ['EX', 'Excellent – leichte Spuren', 0.8],
+  ['GD', 'Good – sichtbare Spuren', 0.65],
+  ['LP', 'Light Played – bespielt', 0.5],
+  ['PL', 'Played – stark bespielt', 0.35],
+  ['PO', 'Poor – beschädigt', 0.2]
+];
+const VARIANTS = { normal: 'Normal', holo: 'Holo', reverse: 'Reverse Holo', firstEdition: '1. Edition' };
+const LANGS = { de: 'Deutsch', en: 'Englisch', ja: 'Japanisch', fr: 'Französisch', it: 'Italienisch', es: 'Spanisch' };
+const EUR = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+
+let state = { version: 1, entries: [], binders: [], settings: { lang: 'de', owner: '', lastBackup: null } };
+const ui = { tab: 'sammlung', binderOpen: null, form: null, sets: {}, setOpen: null, setCards: {}, onlyMissing: false };
+const $ = (id) => document.getElementById(id);
+
+/* ---------- Hilfsfunktionen ---------- */
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function uid() {
+  return (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+}
+function today() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function fmtDate(iso) {
+  if (!iso) return '';
+  const [y, m, d] = iso.slice(0, 10).split('-');
+  return d + '.' + m + '.' + y;
+}
+function num(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = parseFloat(String(v).replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+}
+let toastTimer;
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+function img(base, quality) { return base ? base + '/' + quality + '.webp' : ''; }
+// "025/165" → "25": nur die Zahl vor dem Schrägstrich, ohne führende Nullen
+function normNo(s) { return String(s ?? '').split('/')[0].trim().toLowerCase().replace(/^0+(?=.)/, ''); }
+
+/* ---------- Speicher (IndexedDB) ---------- */
+let dbPromise;
+function db() {
+  if (!dbPromise) {
+    dbPromise = new Promise((res, rej) => {
+      const r = indexedDB.open(TEST ? 'kartenordner-test' : 'kartenordner', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  }
+  return dbPromise;
+}
+async function kvGet(key) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const q = d.transaction('kv').objectStore('kv').get(key);
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  });
+}
+async function kvSet(key, value) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction('kv', 'readwrite');
+    t.objectStore('kv').put(value, key);
+    t.oncomplete = () => res();
+    t.onerror = () => rej(t.error);
+  });
+}
+async function save() {
+  try { await kvSet('state', state); }
+  catch (err) { console.error(err); toast('Speichern fehlgeschlagen – bitte Backup prüfen'); }
+  if (sync.token) { if (pendingCount()) planSync(AUTO_WAIT); renderSync(); }
+}
+
+/* ---------- Werte ---------- */
+function condFactor(code) { const c = CONDITIONS.find((x) => x[0] === code); return c ? c[2] : 1; }
+function basePrice(e) {
+  const n = e.pn || null, h = e.ph || null;
+  return e.variant === 'reverse' ? (h || n) : (n || h);
+}
+function unitValue(e) {
+  const m = num(e.manual);
+  if (m !== null) return m;
+  const b = basePrice(e);
+  return b ? b * condFactor(e.cond) : null;
+}
+// Bewerten und versiegeln lassen (Grading): grobe Faustregel, kein Marktpreis für bewertete Karten vorhanden.
+// 'yes' ab Schwelle, 'maybe' ab halber Schwelle, jeweils nur bei Zustand NM oder MT
+function gradeLimit() { return num(state.settings.gradeFrom) || 100; }
+function gradeAdvice(e) {
+  if (e.graded) return 'done';
+  const v = unitValue(e);
+  if (v === null || !['NM', 'MT'].includes(e.cond)) return '';
+  return v >= gradeLimit() ? 'yes' : v >= gradeLimit() / 2 ? 'maybe' : '';
+}
+const GRADE_LABEL = { yes: 'Bewerten lohnt evtl.', maybe: 'Bewerten: Grenzfall', done: 'bewertet' };
+function gradeTag(e) { const g = gradeAdvice(e); return g ? `<div><span class="gtag ${g}">${GRADE_LABEL[g]}</span></div>` : ''; }
+function totalValue(e) { const v = unitValue(e); return v === null ? null : v * (e.qty || 1); }
+function pricesFromCard(card) {
+  const cm = card && card.pricing && card.pricing.cardmarket;
+  if (!cm) return { pn: null, ph: null };
+  return {
+    pn: cm.trend || cm.avg30 || cm.avg || null,
+    ph: cm['trend-holo'] || cm['avg30-holo'] || cm['avg-holo'] || null
+  };
+}
+
+/* ---------- Datenbank-Abfragen (TCGdex) ---------- */
+async function api(path) {
+  const res = await fetch(API + path);
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+}
+// Lücken in der Datenbank: Fehlt eine Karte in der gewählten Sprache, kommen die Daten aus dem Englischen.
+// Die Karte bleibt trotzdem in ihrer Sprache erfasst (enData = Daten ersatzweise englisch).
+const EN_TAG = '<div class="muted">englischer Name</div>';
+const localNames = new Map();
+async function localName(enName, lang) {
+  const key = lang + '|' + enName;
+  if (localNames.has(key)) return localNames.get(key);
+  let name = null;
+  try {
+    // Gleichnamige Karte suchen, die es in der gewünschten Sprache gibt, und deren Namen übernehmen
+    const same = (await api('/en/cards?name=' + encodeURIComponent(enName))).filter((c) => c.name === enName);
+    for (const c of same.reverse().slice(0, 6)) {
+      try { name = (await api('/' + lang + '/cards/' + encodeURIComponent(c.id))).name; break; }
+      catch (err) { if (!/HTTP 404/.test(err.message)) throw err; }
+    }
+    localNames.set(key, name);
+  } catch (err) { /* dann bleibt der englische Name */ }
+  return name;
+}
+async function getCard(id, lang) {
+  const path = '/cards/' + encodeURIComponent(id);
+  try { return await api('/' + lang + path); }
+  catch (err) { if (lang === 'en' || !/HTTP 404/.test(err.message)) throw err; }
+  const c = await api('/en' + path);
+  const sets = await loadSets(lang).catch(() => []), set = c.set && sets.find((x) => x.id === c.set.id);
+  if (set) c.set = { ...c.set, name: set.name };
+  return { ...c, enName: c.name, name: (await localName(c.name, lang)) || c.name, enData: true };
+}
+async function loadSets(lang) {
+  if (ui.sets[lang]) return ui.sets[lang];
+  const key = 'sets-' + lang;
+  const cached = await kvGet(key).catch(() => null);
+  if (cached && Date.now() - cached.t < 7 * 864e5) { ui.sets[lang] = cached.sets; return cached.sets; }
+  try {
+    const raw = await api('/' + lang + '/sets');
+    const sets = raw.map((s) => ({ id: s.id, name: s.name })).reverse(); // neueste zuerst
+    ui.sets[lang] = sets;
+    kvSet(key, { t: Date.now(), sets }).catch(() => {});
+    return sets;
+  } catch (err) {
+    if (cached) { ui.sets[lang] = cached.sets; return cached.sets; }
+    throw err;
+  }
+}
+async function fillSets() {
+  const lang = $('sLang').value, sel = $('sSet');
+  sel.innerHTML = '<option value="">Sets werden geladen …</option>';
+  try {
+    const sets = await loadSets(lang);
+    if ($('sLang').value !== lang) return;
+    sel.innerHTML = '<option value="">Set wählen …</option>' +
+      sets.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.id)})</option>`).join('');
+  } catch (err) {
+    sel.innerHTML = '<option value="">Sets nicht ladbar (Internet?)</option>';
+  }
+}
+// Set-ID aus der Karten-ID: "30th-c-029" → "30th-c"
+function setIdOf(c) { const i = c.id.lastIndexOf('-'); return i > 0 ? c.id.slice(0, i) : c.id; }
+async function showResults(cards, lang, info) {
+  // Set-Namen und Reihenfolge (neueste Sets zuerst) aus der Set-Liste
+  const sets = await loadSets(lang).catch(() => []);
+  const pos = new Map(sets.map((s, i) => [s.id, i]));
+  const setName = (c) => { const s = sets[pos.get(setIdOf(c))]; return s ? s.name : setIdOf(c); };
+  const numOf = (c) => { const n = parseInt(c.localId, 10); return Number.isFinite(n) ? n : 1e9; };
+  cards = cards.slice().sort((a, b) =>
+    (pos.get(setIdOf(a)) ?? 1e9) - (pos.get(setIdOf(b)) ?? 1e9) || numOf(a) - numOf(b));
+  const max = 120, shown = cards.slice(0, max);
+  $('searchInfo').textContent = cards.length
+    ? info + ' Neueste Sets zuerst.' + (cards.length > max ? ` Es werden die ersten ${max} von ${cards.length} gezeigt – bitte genauer suchen.` : '')
+    : 'Nichts gefunden. Schreibweise und Kartensprache prüfen oder die Karte ohne Datenbank anlegen.';
+  $('results').innerHTML = shown.map((c) => `
+    <button class="tile" data-action="pickCard" data-id="${esc(c.id)}" data-lang="${esc(lang)}">
+      ${c.image ? `<img loading="lazy" alt="" src="${esc(img(c.image, 'low'))}">` : `<div class="ph">kein Bild<br>in der Datenbank</div>`}
+      <div><strong>${esc(c.name)}</strong></div>
+      <div>${esc(setName(c))}</div>
+      <div class="muted">Nr. ${esc(c.localId ?? '')}</div>${c.en ? EN_TAG : ''}
+    </button>`).join('');
+}
+// Tolerante Namenssuche: Bindestriche, Leerzeichen und Groß-/Kleinschreibung sind egal ("Mega-Irokex ex" = "Mega-Irokex-ex")
+function words(t) { return String(t || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean); }
+function matchWords(text, qs) {
+  const ws = words(text);
+  return qs.every((w) => w.length <= 2 ? ws.includes(w) : ws.some((x) => x.includes(w))); // kurze Zusätze wie ex, V, GX nur als ganzes Wort
+}
+// "Mega-Irokex ex 135/217" → Name und Nummer trennen
+function splitQuery(q) {
+  const m = q.match(/(?:^|\s)([a-z]{0,4}\d+)\s*\/\s*[a-z]{0,4}\d+\s*$/i);
+  return { name: m ? q.slice(0, m.index).trim() : q.trim(), no: m ? normNo(m[1]) : '' };
+}
+async function cardsByName(name, lang) {
+  const qs = words(name), main = qs.slice().sort((a, b) => b.length - a.length)[0];
+  if (!main) return { hits: [], raw: [] };
+  const raw = await api('/' + lang + '/cards?name=' + encodeURIComponent(main));
+  return { hits: raw.filter((c) => matchWords(c.name, qs)), raw };
+}
+// Karten, die es in der gewählten Sprache nur in der englischen Datenbank gibt
+async function missingByName(q, lang, own, raw) {
+  if (lang === 'en') return [];
+  try {
+    let term = null;
+    if (own.length) { // englischen Namen über eine gefundene Karte ermitteln (kürzester Name passt am besten)
+      const seeds = own.slice().sort((a, b) => a.name.length - b.name.length).slice(0, 4);
+      for (const c of seeds) { try { term = (await api('/en/cards/' + encodeURIComponent(c.id))).name; break; } catch (err) { /* nächste */ } }
+      if (!term) return [];
+    }
+    const known = new Set(raw.map((c) => c.id)), sets = new Set((await loadSets(lang)).map((x) => x.id));
+    const word = term && new RegExp('(^|[^\\p{L}])' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\p{L}])', 'iu');
+    const found = term ? (await api('/en/cards?name=' + encodeURIComponent(term))).filter((c) => word.test(c.name)) : (await cardsByName(q, 'en')).hits;
+    return found.filter((c) => !known.has(c.id) && sets.has(setIdOf(c))).map((c) => ({ ...c, en: true }));
+  } catch (err) { return []; }
+}
+async function searchName() {
+  const q = $('sName').value.trim(), lang = $('sLang').value;
+  if (q.length < 2) { toast('Bitte mindestens 2 Zeichen eingeben'); return; }
+  $('searchInfo').textContent = 'Suche läuft …'; $('results').innerHTML = '';
+  try {
+    const { name, no } = splitQuery(q), { hits, raw } = await cardsByName(name, lang);
+    let cards = hits.concat(await missingByName(name, lang, hits, raw));
+    const exact = no ? cards.filter((c) => normNo(c.localId) === no) : [];
+    if (exact.length) cards = exact;
+    showResults(cards, lang, cards.length + ' Treffer für „' + q + '“.');
+  } catch (err) { $('searchInfo').textContent = 'Suche fehlgeschlagen. Besteht eine Internetverbindung?'; }
+}
+async function searchSet() {
+  const setId = $('sSet').value, lang = $('sLang').value, no = normNo($('sNum').value);
+  if (!setId) { toast('Bitte ein Set wählen'); return; }
+  $('searchInfo').textContent = 'Set wird geladen …'; $('results').innerHTML = '';
+  try {
+    const set = await loadSetCards(lang, setId);
+    const all = set.cards || [];
+    let cards = all, info = all.length + ' Karten in „' + set.name + '“.';
+    if (no) {
+      cards = all.filter((c) => normNo(c.localId) === no);
+      info = cards.length + ' Treffer in „' + set.name + '“.';
+      if (!cards.length && all.length) {
+        // Manche Sets (z. B. Classic Collection) sind in der Datenbank anders nummeriert als auf der Karte
+        cards = all;
+        info = 'Nummer ' + no + ' gibt es in „' + set.name + '“ in der Datenbank nicht. In manchen Sets ist die Datenbank anders nummeriert als die Karte. Hier alle ' + all.length + ' Karten des Sets zur Auswahl.';
+      }
+    }
+    showResults(cards, lang, info);
+  } catch (err) { $('searchInfo').textContent = 'Set konnte nicht geladen werden. Besteht eine Internetverbindung?'; }
+}
+function entryFromCard(c, lang) {
+  const avail = Object.keys(VARIANTS).filter((k) => c.variants && c.variants[k]);
+  return {
+    id: uid(), cardId: c.id, lang, name: c.name, setId: c.set && c.set.id, setName: c.set && c.set.name,
+    number: String(c.localId ?? ''), setTotal: c.set && c.set.cardCount && c.set.cardCount.official || null,
+    setCount: c.set && c.set.cardCount && c.set.cardCount.total || null,
+    rarity: c.rarity || '', image: c.image || '', variantsAvail: avail,
+    variant: avail.includes('normal') ? 'normal' : (avail[0] || 'normal'),
+    cond: 'NM', qty: 1, binderId: '', page: '', slot: '', note: '',
+    manual: null, added: today(), priceDate: today(), ...pricesFromCard(c),
+    ...(c.enData ? { enData: true, enName: c.enName } : {})
+  };
+}
+// Sobald die Datenbank die Karte in der richtigen Sprache kennt: Name und Bild übernehmen
+function updateFromCard(e, c) {
+  Object.assign(e, pricesFromCard(c), { priceDate: today() });
+  if (e.enData && !c.enData) { e.name = c.name; e.image = c.image || e.image; delete e.enData; }
+}
+async function pickCard(id, lang) {
+  toast('Karte wird geladen …');
+  try {
+    const c = await getCard(id, lang);
+    const entry = entryFromCard(c, lang);
+    entry.binderId = suggestBinder(entry);
+    if (entry.binderId === lastPlace.binderId) entry.page = lastPlace.page;
+    openEntryForm(entry, true);
+  } catch (err) { toast('Karte konnte nicht geladen werden'); }
+}
+const lastPlace = { binderId: '', page: '' };
+
+/* ---------- Seite und Fach aus der Kartennummer ---------- */
+// Annahme: Karten liegen je Set nach Nummer, für fehlende Karten bleibt das Fach leer.
+function cardNo(e) { const t = normNo(e.number); return /^\d+$/.test(t) && +t > 0 ? +t : null; }
+function setKey(e) { const s = e.setId || e.setName; return s ? e.lang + '|' + s : null; }
+function setSize(e) {
+  const printed = parseInt(String(e.number || '').split('/')[1], 10) || 0;
+  return Math.max(e.setCount || 0, e.setTotal || 0, printed, cardNo(e) || 0);
+}
+function pagesOf(size, pockets) { return Math.max(1, Math.ceil(size / pockets)); }
+function nextStart(b, skipId) {
+  const ends = (b.sets || []).map((s) => s.start - 1 + pagesOf(s.size, b.pockets));
+  // Promos liegen hinten und zählen hier nicht mit
+  const used = state.entries.filter((x) => x.binderId === b.id && x.id !== skipId && !(b.size && isBack(x))).map((x) => x.page || 0);
+  return Math.max(0, ...ends, ...used) + 1;
+}
+function isPromo(e) { return /promo/i.test(e.setName || ''); }
+// Promos und gestempelte Karten: im Set-Ordner von hinten nach vorn
+function isBack(e) { return isPromo(e) || !!e.promo; }
+function backEntries(b, skipId) { return b.auto === 'number' && b.size ? state.entries.filter((x) => x.binderId === b.id && x.id !== skipId && isBack(x) && x.page) : []; }
+function firstBackPage(b) { return Math.min(Infinity, ...backEntries(b).map((x) => x.page)); }
+// Letzte Seite zuerst, auf jeder Seite von Fach 1 an. null, wenn Größe unbekannt oder kein Platz mehr.
+function backPlace(b, e) {
+  if (!b.size) return null;
+  const old = state.entries.find((x) => x.id === e.id);
+  if (old && isBack(old) && old.binderId === b.id && old.page && old.slot && !old.placeManual) return { page: old.page, slot: old.slot };
+  const used = new Set(state.entries.filter((x) => x.binderId === b.id && x.id !== e.id && x.page && x.slot).map((x) => x.page + '/' + x.slot));
+  const front = nextStart(b, e.id) - 1;
+  for (let page = Math.max(1, Math.floor(b.size / b.pockets)); page > front; page--)
+    for (let slot = 1; slot <= b.pockets; slot++) if (!used.has(page + '/' + slot)) return { page, slot };
+  return null;
+}
+// Promo-Ordner: Karte behält ihr Fach, neue Karten bekommen das erste freie
+function freePlace(b, e) {
+  const old = state.entries.find((x) => x.id === e.id);
+  if (old && old.binderId === b.id && old.page && old.slot && !old.placeManual) return { page: old.page, slot: old.slot };
+  const used = new Set(state.entries.filter((x) => x.binderId === b.id && x.id !== e.id && x.page && x.slot).map((x) => x.page + '/' + x.slot));
+  for (let i = 0; ; i++) {
+    const page = Math.floor(i / b.pockets) + 1, slot = i % b.pockets + 1;
+    if (!used.has(page + '/' + slot)) return { page, slot };
+  }
+}
+// Belegte Fächer: nach Nummer zählen ganze Seiten (reservierte Lücken), sonst nur besetzte Fächer
+function freeSlots(b) {
+  if (!b.size) return null;
+  const es = state.entries.filter((e) => e.binderId === b.id);
+  const front = nextStart(b) - 1;
+  const used = b.auto === 'number' ? front * b.pockets + new Set(backEntries(b).filter((x) => x.page > front).map((x) => x.page + '/' + (x.slot || x.id))).size
+    : new Set(es.map((e) => e.page && e.slot ? e.page + '/' + e.slot : e.id)).size;
+  return b.size - used;
+}
+function freeText(b) {
+  const f = freeSlots(b);
+  if (f === null) return '';
+  if (b.auto === 'number' && firstBackPage(b) < nextStart(b)) return ' · Achtung: Set und Promos überschneiden sich';
+  return f < 0 ? ` · ${-f} Fächer zu wenig` : ` · noch ${f} von ${b.size} Fächern frei`;
+}
+// Vorschlag: Ordner, in dem das Set schon steckt; Promos in den Promo-Ordner
+function suggestBinder(e) {
+  if (isPromo(e)) {
+    const f = state.binders.find((b) => b.id === state.settings.promoBinder) || state.binders.find((b) => b.auto === 'free');
+    if (f) return f.id;
+  }
+  const same = state.binders.find((b) => b.auto === 'number' && (b.sets || []).some((s) => s.key === setKey(e)));
+  if (same) return same.id;
+  const last = state.binders.find((b) => b.id === lastPlace.binderId);
+  return last && last.auto !== 'free' ? last.id : '';
+}
+// Liefert { page, slot, start } oder null, wenn keine Berechnung möglich ist
+function autoPlace(b, e) {
+  if (b && b.auto === 'free') return freePlace(b, e);
+  if (isBack(e)) return b && b.auto === 'number' ? backPlace(b, e) : null;
+  const n = cardNo(e), key = setKey(e);
+  if (!b || !b.auto || !n || !key) return null;
+  const s = (b.sets || []).find((x) => x.key === key), start = s ? s.start : nextStart(b, e.id);
+  return { page: start + Math.floor((n - 1) / b.pockets), slot: (n - 1) % b.pockets + 1, start };
+}
+// Merkt sich die Startseite des Sets und trägt Seite und Fach in den Eintrag ein
+function applyAuto(b, e) {
+  const pl = autoPlace(b, e);
+  if (!pl) return false;
+  if (b.auto === 'free' || isBack(e)) { e.page = pl.page; e.slot = pl.slot; return true; }
+  b.sets = b.sets || [];
+  const s = b.sets.find((x) => x.key === setKey(e));
+  if (s) s.size = Math.max(s.size, setSize(e));
+  else b.sets.push({ key: setKey(e), name: e.setName || e.setId, start: pl.start, size: setSize(e) });
+  e.page = pl.page; e.slot = pl.slot;
+  return true;
+}
+function pruneSets() {
+  for (const b of state.binders) {
+    if (b.sets) b.sets = b.sets.filter((s) => s.custom || state.entries.some((e) => e.binderId === b.id && !e.placeManual && !isBack(e) && setKey(e) === s.key));
+  }
+}
+// moveBack: Promos neu verteilen (nur nötig, wenn sich Fächer oder Größe des Ordners ändern)
+function recalcBinder(b, moveBack) {
+  const auto = state.entries.filter((e) => e.binderId === b.id && !e.placeManual);
+  const back = b.auto === 'number' ? auto.filter(isBack) : [];
+  const front = auto.filter((e) => b.auto === 'free' || (cardNo(e) && setKey(e) && !isBack(e)));
+  const move = back.filter((e) => moveBack || !e.page || !e.slot).sort((x, y) => (y.page || 0) - (x.page || 0) || (x.slot || 0) - (y.slot || 0));
+  front.concat(b.size ? move : []).forEach((e) => { e.page = ''; e.slot = ''; });
+  front.forEach((e) => applyAuto(b, e));
+  if (b.size) move.forEach((e) => applyAuto(b, e));
+  return front.length + move.length;
+}
+
+/* ---------- Formular für einen Eintrag ---------- */
+function binderName(id) { const b = state.binders.find((x) => x.id === id); return b ? b.name : ''; }
+function placeText(e) {
+  const parts = [];
+  if (e.binderId && binderName(e.binderId)) parts.push(binderName(e.binderId));
+  if (e.page !== '' && e.page != null) parts.push('S. ' + e.page);
+  if (e.slot !== '' && e.slot != null) parts.push('Fach ' + e.slot);
+  return parts.length ? parts.join(' · ') : 'ohne Ablageort';
+}
+function openEntryForm(entry, isNew) {
+  ui.form = { e: { ...entry }, isNew };
+  const e = ui.form.e, manualCard = !e.cardId;
+  let vopts = e.variantsAvail && e.variantsAvail.length ? [...e.variantsAvail] : Object.keys(VARIANTS);
+  if (!vopts.includes(e.variant)) vopts.push(e.variant);
+  const others = state.entries.filter((x) => x.id !== e.id && e.cardId && x.cardId === e.cardId && x.lang === e.lang)
+    .reduce((s, x) => s + (x.qty || 1), 0);
+  $('dlg').innerHTML = `
+  <form method="dialog" id="entryForm">
+    <div class="formhead">
+      ${e.image ? `<img alt="" src="${esc(img(e.image, 'high'))}">` : ''}
+      <div style="flex:1;min-width:0">
+        <h2>${isNew ? 'Karte hinzufügen' : 'Karte bearbeiten'}</h2>
+        ${manualCard ? `
+          <label for="eName">Name</label><input id="eName" required value="${esc(e.name)}">
+          <label for="eSet">Set</label><input id="eSet" value="${esc(e.setName)}">
+          <label for="eNo">Nummer</label><input id="eNo" value="${esc(e.number)}">
+          <label for="eLang">Sprache</label><select id="eLang">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === e.lang ? 'selected' : ''}>${v}</option>`).join('')}</select>`
+        : `<div><strong>${esc(e.name)}</strong></div>
+          <div class="muted">${esc(e.setName || '')} · Nr. ${esc(e.number)}${e.setTotal ? '/' + esc(e.setTotal) : ''}</div>
+          <div class="muted">${esc(e.rarity || '')}${e.rarity ? ' · ' : ''}${esc(LANGS[e.lang] || e.lang)}</div>`}
+        ${e.enData ? `<p class="muted">In der Datenbank fehlt diese Karte noch auf ${esc(LANGS[e.lang] || e.lang)}. Die Daten stammen aus dem englischen Eintrag${e.enName && e.enName !== e.name ? ' „' + esc(e.enName) + '“' : ''}, gespeichert wird sie als ${esc(LANGS[e.lang] || e.lang)}.</p>` : ''}
+        ${others ? `<p class="warn">Bereits ${others}× an anderer Stelle in der Sammlung.</p>` : ''}
+      </div>
+    </div>
+    <div class="row">
+      <div><label for="eVariant">Variante</label><select id="eVariant">${vopts.map((k) => `<option value="${k}" ${k === e.variant ? 'selected' : ''}>${VARIANTS[k] || k}</option>`).join('')}</select></div>
+      <div><label for="eCond">Zustand</label><select id="eCond">${CONDITIONS.map((c) => `<option value="${c[0]}" ${c[0] === e.cond ? 'selected' : ''}>${c[1]}</option>`).join('')}</select></div>
+      <div style="max-width:110px"><label for="eQty">Anzahl</label><input id="eQty" type="number" min="1" step="1" inputmode="numeric" value="${esc(e.qty)}"></div>
+    </div>
+    <div class="row">
+      <div><label for="eBinder">Ordner</label><select id="eBinder"><option value="">– kein Ordner –</option>${state.binders.map((b) => `<option value="${b.id}" ${b.id === e.binderId ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
+      <div style="max-width:110px"><label for="ePage">Seite</label><input id="ePage" type="number" min="1" step="1" inputmode="numeric" value="${esc(e.page)}"></div>
+      <div style="max-width:110px"><label for="eSlot">Fach</label><input id="eSlot" type="number" min="1" step="1" inputmode="numeric" value="${esc(e.slot)}"></div>
+    </div>
+    ${isPromo(e) ? '' : `<label class="check"><input type="checkbox" id="ePromo" ${e.promo ? 'checked' : ''}> Promo/Stempel: Sonderausgabe mit normaler Nummer (zählt getrennt, kommt nach hinten)</label>`}
+    <label class="check" id="autoRow" hidden><input type="checkbox" id="eAuto" ${e.placeManual ? '' : 'checked'}> Seite und Fach automatisch</label>
+    <div class="placebox" id="placeBox" hidden></div>
+    <p class="muted" id="autoHint"></p>
+    <p class="warn" id="slotHint"></p>
+    ${state.binders.length ? '' : '<p class="muted">Noch kein Ordner angelegt – das geht im Reiter „Ordner“. Die Karte lässt sich später zuweisen.</p>'}
+    <div class="row">
+      <div><label for="eAdded">Erfasst am</label><input id="eAdded" type="date" value="${esc(e.added)}"></div>
+      <div><label for="eManual">Eigener Wert je Karte in € (optional)</label><input id="eManual" inputmode="decimal" placeholder="überschreibt den Richtwert" value="${e.manual != null ? esc(String(e.manual).replace('.', ',')) : ''}"></div>
+    </div>
+    <label for="eNote">Notiz</label><textarea id="eNote">${esc(e.note)}</textarea>
+    <div class="valuebox" id="valueBox"></div>
+    <div class="gradebox" id="gradeBox" hidden></div>
+    <label class="check"><input type="checkbox" id="eGraded" ${e.graded ? 'checked' : ''}> Karte ist bereits bewertet und versiegelt</label>
+    <div class="actions">
+      ${isNew ? '' : '<button type="button" class="btn danger" data-action="deleteEntry">Löschen</button>'}
+      ${!isNew && e.cardId ? '<button type="button" class="btn" data-action="refreshOne">Preis aktualisieren</button>' : ''}
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-action="closeDlg">Abbrechen</button>
+      <button type="submit" class="btn primary">Speichern</button>
+    </div>
+  </form>`;
+  const form = $('entryForm');
+  form.addEventListener('input', readForm);
+  form.addEventListener('submit', (ev) => { ev.preventDefault(); saveEntry(); });
+  readForm();
+  $('dlg').showModal();
+}
+function readForm() {
+  const e = ui.form.e;
+  if (!e.cardId) {
+    e.name = $('eName').value.trim(); e.setName = $('eSet').value.trim();
+    e.number = $('eNo').value.trim(); e.lang = $('eLang').value;
+  }
+  e.variant = $('eVariant').value; e.cond = $('eCond').value;
+  e.qty = Math.max(1, parseInt($('eQty').value, 10) || 1);
+  e.binderId = $('eBinder').value;
+  if ($('ePromo')) { if ($('ePromo').checked) e.promo = true; else delete e.promo; }
+  const ab = state.binders.find((x) => x.id === e.binderId), isAuto = !!(ab && ab.auto);
+  $('autoRow').hidden = !isAuto;
+  e.placeManual = isAuto && !$('eAuto').checked;
+  const pl = isAuto && !e.placeManual ? autoPlace(ab, e) : null;
+  if (pl) { $('ePage').value = pl.page; $('eSlot').value = pl.slot; }
+  else if ($('ePage').readOnly && !e.placeManual) { $('ePage').value = ''; $('eSlot').value = ''; }
+  $('ePage').readOnly = $('eSlot').readOnly = !!pl;
+  $('placeBox').hidden = !pl;
+  if (pl) $('placeBox').textContent = `Einstecken: Seite ${pl.page} · Fach ${pl.slot}`;
+  $('autoHint').textContent = !isAuto || e.placeManual ? '' : pl && ab.auto === 'free'
+    ? 'Nächstes freies Fach in diesem Ordner.'
+    : pl && isBack(e) ? 'Promos kommen in diesem Ordner von hinten nach vorn: nächstes freies Fach.'
+    : pl ? `Berechnet aus Nr. ${cardNo(e)} bei ${ab.pockets} Fächern je Seite; das Set beginnt auf Seite ${pl.start}.`
+    : isBack(e) ? (ab.size ? 'Hinten im Ordner ist kein Platz mehr für Promos. Bitte einen anderen Ordner wählen.' : 'Bitte in den Ordnereinstellungen eintragen, wie viele Fächer der Ordner hat. Dann findet die App den Platz hinten.')
+    : 'Ohne Set oder reine Zahl als Nummer ist keine Berechnung möglich. Bitte Seite und Fach selbst eintragen.';
+  e.page = $('ePage').value === '' ? '' : Math.max(1, parseInt($('ePage').value, 10) || 1);
+  e.slot = $('eSlot').value === '' ? '' : Math.max(1, parseInt($('eSlot').value, 10) || 1);
+  e.added = $('eAdded').value || today();
+  e.manual = num($('eManual').value);
+  e.note = $('eNote').value.trim();
+  e.graded = $('eGraded').checked;
+  const ga = gradeAdvice(e);
+  $('gradeBox').hidden = ga !== 'yes' && ga !== 'maybe';
+  if (ga === 'yes') $('gradeBox').innerHTML = `<strong>Empfehlung: Bewerten und versiegeln lassen prüfen.</strong><br>Der Wert liegt über ${EUR.format(gradeLimit())}. Es lohnt sich nur bei nahezu makelloser Karte: Ecken, Kanten, Oberfläche und Zentrierung unter gutem Licht ansehen und vorher Verkaufspreise bewerteter Exemplare vergleichen.`;
+  else if (ga === 'maybe') $('gradeBox').innerHTML = `<strong>Grenzfall beim Bewerten.</strong><br>Gebühr und Versand zehren den Mehrwert leicht auf. Nur bei makelloser Karte überlegen.`;
+
+  const base = basePrice(e), unit = unitValue(e);
+  let html;
+  if (e.manual !== null) html = `Eigener Wert: <strong>${EUR.format(e.manual)}</strong> je Karte`;
+  else if (base) html = `Richtwert Cardmarket: ${EUR.format(base)} × Zustand ${e.cond} (${Math.round(condFactor(e.cond) * 100)} %) = <strong>ca. ${EUR.format(unit)}</strong> je Karte`;
+  else html = 'Kein Richtwert verfügbar. Bei Bedarf einen eigenen Wert eintragen.';
+  if (unit !== null && e.qty > 1) html += `<br>Gesamt für ${e.qty} Stück: <strong>ca. ${EUR.format(unit * e.qty)}</strong>`;
+  if (base && e.manual === null && e.priceDate) html += `<br><span class="muted">Preisstand: ${fmtDate(e.priceDate)}</span>`;
+  $('valueBox').innerHTML = html;
+
+  let hint = '';
+  if (e.binderId && e.page !== '' && e.slot !== '') {
+    const clash = state.entries.find((x) => x.id !== e.id && x.binderId === e.binderId && x.page === e.page && x.slot === e.slot);
+    const shared = clash && ab && ab.auto === 'number' && e.cardId && clash.cardId === e.cardId; // z. B. Reverse Holo zur normalen Karte
+    if (shared) $('autoHint').textContent += ' Teilt sich das Fach mit derselben Karte (' + (VARIANTS[clash.variant] || clash.variant) + ').';
+    else if (clash) hint = `Hinweis: Dieses Fach ist bereits mit „${clash.name}“ belegt.`;
+    const b = state.binders.find((x) => x.id === e.binderId);
+    if (b && b.pockets && e.slot > b.pockets) hint = `Hinweis: Der Ordner hat laut Einstellung nur ${b.pockets} Fächer je Seite.`;
+  }
+  if (pl && ab.auto === 'number' && !isBack(e) && firstBackPage(ab) <= e.page) hint = 'Achtung: Auf dieser Seite beginnen schon die Promos. Der Ordner wird zu eng.';
+  if (ab && ab.size && e.page !== '' && (e.page - 1) * ab.pockets + (e.slot || 1) > ab.size)
+    hint = `Achtung: Der Ordner ist zu klein. Er hat ${ab.size} Fächer, also nur ${Math.ceil(ab.size / ab.pockets)} Seiten.`;
+  $('slotHint').textContent = hint;
+}
+async function saveEntry() {
+  readForm();
+  const { e, isNew } = ui.form;
+  if (!e.name) { toast('Bitte einen Namen eintragen'); return; }
+  if (!e.placeManual) applyAuto(state.binders.find((x) => x.id === e.binderId), e);
+  countChanges(1);
+  if (isNew) state.entries.push(e);
+  else { const i = state.entries.findIndex((x) => x.id === e.id); if (i >= 0) state.entries[i] = e; }
+  pruneSets();
+  const lb = state.binders.find((x) => x.id === e.binderId);
+  if (isBack(e) && e.binderId) state.settings.promoBinder = e.binderId;
+  lastPlace.binderId = e.binderId; lastPlace.page = lb && lb.auto ? '' : e.page;
+  await save();
+  $('dlg').close();
+  render();
+  toast((isNew ? '„' + e.name + '“ hinzugefügt' : 'Gespeichert') + (e.page && e.slot ? ` – Seite ${e.page}, Fach ${e.slot}` : ''));
+}
+async function deleteEntry() {
+  const e = ui.form.e;
+  if (!confirm('„' + e.name + '“ wirklich aus der Sammlung löschen?')) return;
+  state.entries = state.entries.filter((x) => x.id !== e.id);
+  countChanges(1);
+  pruneSets();
+  await save(); $('dlg').close(); render(); toast('Gelöscht');
+}
+async function refreshOne() {
+  const e = ui.form.e;
+  try {
+    updateFromCard(e, await getCard(e.cardId, e.lang));
+    readForm(); toast('Preis aktualisiert (noch nicht gespeichert)');
+  } catch (err) { toast('Preis konnte nicht geladen werden'); }
+}
+
+/* ---------- Ordner ---------- */
+function openBinderForm(binder) {
+  const b = binder || { id: uid(), name: '', pockets: 9, size: 360, auto: 'number', sets: [] };
+  ui.form = { b, isNew: !binder };
+  $('dlg').innerHTML = `
+  <form method="dialog" id="binderForm">
+    <h2>${binder ? 'Ordner bearbeiten' : 'Neuer Ordner'}</h2>
+    <label for="bName">Name</label><input id="bName" required value="${esc(b.name)}" placeholder="z. B. Roter Ordner">
+    <label for="bPockets">Fächer je Seite</label><input id="bPockets" type="number" min="1" max="24" inputmode="numeric" value="${esc(b.pockets || 9)}">
+    <label for="bSize">Fächer im ganzen Ordner (leer = unbekannt)</label><input id="bSize" type="number" min="1" inputmode="numeric" value="${esc(b.size || '')}">
+    <label for="bAuto">Seite und Fach</label><select id="bAuto">
+      ${[['number', 'automatisch nach Kartennummer (Set-Ordner)'], ['free', 'automatisch nächstes freies Fach (Promo-Ordner)'], ['', 'von Hand eintragen']].map(([k, v]) => `<option value="${k}" ${k === (b.auto || '') ? 'selected' : ''}>${v}</option>`).join('')}</select>
+    <p class="muted">Nach Kartennummer: Für fehlende Karten bleibt das Fach frei. Promos und gestempelte Karten kommen auf die letzte Seite und füllen den Ordner von hinten nach vorn. Vorder- und Rückseite eines Blatts zählen als zwei Seiten.</p>
+    ${b.auto === 'number' && (b.sets || []).length ? `<h2>Startseite je Set</h2>${b.sets.map((s, i) => `<div class="row"><div style="align-self:center">${esc(s.name)}</div>
+      <div style="max-width:110px"><input class="bStart" data-i="${i}" aria-label="Startseite ${esc(s.name)}" type="number" min="1" step="1" inputmode="numeric" value="${esc(s.start)}"></div></div>`).join('')}` : ''}
+    <div class="actions">
+      ${binder ? '<button type="button" class="btn danger" data-action="deleteBinder">Ordner löschen</button>' : ''}
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-action="closeDlg">Abbrechen</button>
+      <button type="submit" class="btn primary">Speichern</button>
+    </div>
+  </form>`;
+  $('binderForm').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const name = $('bName').value.trim();
+    if (!name) return;
+    const oldSize = b.size || null, oldPockets = b.pockets || 9, wasAuto = b.auto || '';
+    b.name = name;
+    b.pockets = Math.max(1, parseInt($('bPockets').value, 10) || 9);
+    b.auto = $('bAuto').value;
+    b.size = parseInt($('bSize').value, 10) || null;
+    b.sets = b.sets || [];
+    for (const f of document.querySelectorAll('.bStart')) {
+      const s = b.sets[+f.dataset.i], v = Math.max(1, parseInt(f.value, 10) || 1);
+      if (v !== s.start) { s.start = v; s.custom = true; }
+    }
+    const mine = state.entries.filter((e) => e.binderId === b.id);
+    if (b.auto && b.auto !== wasAuto) {
+      b.sets = [];
+      const filled = mine.filter((e) => e.page !== '' && e.page != null);
+      if (wasAuto) filled.forEach((e) => { e.placeManual = false; });
+      const over = filled.length && confirm(`${filled.length} Karten in diesem Ordner haben schon eine Seite. Neu berechnen?\n\nOK = neu berechnen, Abbrechen = vorhandene Angaben behalten`);
+      mine.forEach((e) => { e.placeManual = !over && filled.includes(e); });
+      // Vollständige Setgröße nachladen, damit Sonderkarten nicht ins nächste Set ragen
+      for (const e of mine) {
+        if (e.setCount || !e.cardId) continue;
+        const d = await loadSetCards(e.lang, e.setId).catch(() => null);
+        if (d) e.setCount = d.cards.length;
+      }
+    }
+    if (b.auto === 'number' && b.pockets !== oldPockets) {
+      let next = 1;
+      for (const s of b.sets.slice().sort((x, y) => x.start - y.start)) {
+        if (!s.custom) s.start = next;
+        next = s.start + pagesOf(s.size, b.pockets);
+      }
+    }
+    if (b.auto === 'number' || (b.auto && (b.auto !== wasAuto || b.pockets !== oldPockets))) recalcBinder(b, b.auto !== wasAuto || b.pockets !== oldPockets || b.size !== oldSize);
+    if (ui.form.isNew) state.binders.push(b);
+    await save(); $('dlg').close(); render();
+  });
+  $('dlg').showModal();
+}
+async function deleteBinder() {
+  const b = ui.form.b;
+  const n = state.entries.filter((e) => e.binderId === b.id).length;
+  if (!confirm(`Ordner „${b.name}“ löschen?` + (n ? ` ${n} Einträge bleiben erhalten, verlieren aber ihren Ablageort.` : ''))) return;
+  state.entries.forEach((e) => { if (e.binderId === b.id) { e.binderId = ''; e.page = ''; e.slot = ''; } });
+  state.binders = state.binders.filter((x) => x.id !== b.id);
+  ui.binderOpen = null;
+  await save(); $('dlg').close(); render();
+}
+function entryRow(e, showPlace) {
+  const v = totalValue(e);
+  const sub = [e.setName, e.number ? 'Nr. ' + e.number : '', VARIANTS[e.variant] !== 'Normal' ? VARIANTS[e.variant] : '', e.promo ? 'Promo/Stempel' : '', e.cond].filter(Boolean).join(' · ');
+  return `<li><button class="item" data-action="editEntry" data-id="${esc(e.id)}">
+    ${e.image ? `<img class="thumb" loading="lazy" alt="" src="${esc(img(e.image, 'low'))}">` : '<div class="thumb none">kein Bild</div>'}
+    <div class="txt"><div class="name">${esc(e.name)}${e.qty > 1 ? ' <span class="muted">×' + e.qty + '</span>' : ''}</div>
+      <div class="muted">${esc(sub)}</div>
+      ${showPlace ? `<div class="muted">${esc(placeText(e))}</div>` : ''}${gradeTag(e)}</div>
+    <div class="val">${v === null ? '<span class="muted">–</span>' : 'ca. ' + EUR.format(v)}</div>
+  </button></li>`;
+}
+function renderBinders() {
+  const box = $('binderView');
+  const open = state.binders.find((b) => b.id === ui.binderOpen);
+  if (!open) {
+    const loose = state.entries.filter((e) => !e.binderId || !binderName(e.binderId));
+    box.innerHTML = `
+      <div class="actions" style="margin:0 0 12px"><button class="btn primary" data-action="newBinder">Neuer Ordner</button></div>
+      <ul class="list">${state.binders.map((b) => {
+        const es = state.entries.filter((e) => e.binderId === b.id);
+        const cnt = es.reduce((s, e) => s + (e.qty || 1), 0), val = es.reduce((s, e) => s + (totalValue(e) || 0), 0);
+        return `<li><button class="item" data-action="openBinder" data-id="${esc(b.id)}">
+          <div class="txt"><div class="name">${esc(b.name)}</div><div class="muted">${cnt} Karten · ${b.pockets || 9} Fächer je Seite${esc(freeText(b))}</div></div>
+          <div class="val">ca. ${EUR.format(val)}</div></button></li>`;
+      }).join('')}</ul>
+      ${state.binders.length ? '' : '<p class="muted">Noch kein Ordner angelegt. Lege für jeden physischen Sammelordner einen an.</p>'}
+      ${loose.length ? `<p class="muted">${loose.length} Einträge ohne Ordner – zu finden in der Sammlung mit dem Filter „Ohne Ordner“.</p>` : ''}`;
+    return;
+  }
+  const es = state.entries.filter((e) => e.binderId === open.id);
+  const pageInfo = (p) => (open.auto === 'number' ? open.sets || [] : []).filter((s) => p >= s.start && p < s.start + pagesOf(s.size, open.pockets))
+    .map((s) => { const a = (p - s.start) * open.pockets + 1; return ` · ${s.name} Nr. ${a}–${Math.min(a + open.pockets - 1, s.size)}`; }).join('');
+  const backPages = new Set(backEntries(open).map((x) => x.page));
+  const pages = [...new Set(es.map((e) => (e.page === '' || e.page == null) ? 0 : e.page))].sort((a, b) => (a || 1e9) - (b || 1e9));
+  box.innerHTML = `
+    <div class="actions" style="margin:0 0 12px">
+      <button class="btn" data-action="closeBinder">← Alle Ordner</button>
+      <button class="btn" data-action="editBinder">Bearbeiten</button>
+    </div>
+    <h2>${esc(open.name)}</h2>
+    ${open.size ? `<p class="muted">${esc(freeText(open).slice(3))}</p>` : ''}
+    ${es.length ? '' : '<p class="muted">In diesem Ordner sind noch keine Karten einsortiert.</p>'}
+    ${pages.map((p) => `<div class="pagehead">${p ? 'Seite ' + p + esc(pageInfo(p) + (backPages.has(p) ? ' · Promos' : '')) : 'Ohne Seitenangabe'}</div>
+      <ul class="list">${es.filter((e) => ((e.page === '' || e.page == null) ? 0 : e.page) === p)
+        .sort((a, b) => (a.slot || 1e9) - (b.slot || 1e9))
+        .map((e) => entryRow({ ...e, setName: (e.slot ? 'Fach ' + e.slot : 'ohne Fach') + (e.setName ? ' · ' + e.setName : '') }, false)).join('')}</ul>`).join('')}`;
+}
+
+/* ---------- Sets: Fortschritt und fehlende Karten ---------- */
+function ownedSets() {
+  const groups = new Map();
+  for (const e of state.entries) {
+    if (!e.cardId || !e.setId) continue;
+    const key = e.lang + '|' + e.setId;
+    if (!groups.has(key)) groups.set(key, { key, lang: e.lang, setId: e.setId, setName: e.setName || e.setId, official: e.setTotal || null, cards: new Map(), value: 0 });
+    const g = groups.get(key);
+    if (!g.official && e.setTotal) g.official = e.setTotal;
+    const c = g.cards.get(e.cardId) || { qty: 0, entryId: e.id };
+    c.qty += e.qty || 1;
+    g.cards.set(e.cardId, c);
+    g.value += totalValue(e) || 0;
+  }
+  return [...groups.values()].sort((a, b) => a.setName.localeCompare(b.setName, 'de'));
+}
+async function loadSetCards(lang, setId) {
+  const key = lang + '|' + setId;
+  if (ui.setCards[key]) return ui.setCards[key];
+  const dbKey = 'setcards2-' + key, cached = await kvGet(dbKey).catch(() => null);
+  if (cached && Date.now() - cached.t < 3 * 864e5) { ui.setCards[key] = cached.data; return cached.data; }
+  try {
+    const s = await api('/' + lang + '/sets/' + encodeURIComponent(setId));
+    const slim = (c) => ({ id: c.id, localId: String(c.localId ?? ''), name: c.name, image: c.image || '' });
+    const cards = (s.cards || []).map(slim);
+    let complete = true;
+    if (lang !== 'en') {
+      try {
+        const known = new Set(cards.map((c) => c.id)), en = await api('/en/sets/' + encodeURIComponent(setId));
+        (en.cards || []).filter((c) => !known.has(c.id)).forEach((c) => cards.push({ ...slim(c), en: true }));
+      } catch (err) { complete = /HTTP 404/.test(err.message); } // Set gibt es nicht auf Englisch, z. B. japanische Sets
+      const no = (c) => /^\d+$/.test(c.localId) ? +c.localId : 1e9;
+      cards.sort((a, b) => no(a) - no(b));
+    }
+    const data = { name: s.name, official: (s.cardCount && s.cardCount.official) || null, cards };
+    ui.setCards[key] = data;
+    if (complete) kvSet(dbKey, { t: Date.now(), data }).catch(() => {}); else setTimeout(() => { delete ui.setCards[key]; }, 6e4);
+    return data;
+  } catch (err) {
+    if (cached) { ui.setCards[key] = cached.data; return cached.data; }
+    throw err;
+  }
+}
+// [1,2,3,5,7,8] → "1–3, 5, 7–8"
+function ranges(nums) {
+  const out = [];
+  for (let i = 0; i < nums.length; i++) {
+    let j = i;
+    while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
+    out.push(j > i ? nums[i] + '–' + nums[j] : String(nums[i]));
+    i = j;
+  }
+  return out.join(', ');
+}
+function renderSets() {
+  const box = $('setView'), groups = ownedSets();
+  const open = groups.find((g) => g.key === ui.setOpen);
+  if (!open) {
+    box.innerHTML = groups.length ? `
+      <p class="muted">Sets, aus denen mindestens eine Karte in der Sammlung ist. Antippen zeigt vorhandene und fehlende Karten.</p>
+      <ul class="list">${groups.map((g) => {
+        const have = g.cards.size, pct = g.official ? Math.min(100, Math.round(have / g.official * 100)) : null;
+        return `<li><button class="item" data-action="openSet" data-key="${esc(g.key)}">
+          <div class="txt"><div class="name">${esc(g.setName)}${g.lang !== 'de' ? ' <span class="muted">(' + esc(LANGS[g.lang] || g.lang) + ')</span>' : ''}</div>
+            <div class="muted">${have} ${g.official ? 'von ' + g.official + ' ' : ''}verschiedene Karten${pct !== null ? ' · ' + pct + ' %' : ''}</div>
+            ${pct !== null ? `<div class="bar"><span style="width:${pct}%"></span></div>` : ''}</div>
+          <div class="val">ca. ${EUR.format(g.value)}</div></button></li>`;
+      }).join('')}</ul>`
+      : '<p class="muted">Noch keine Karten aus der Datenbank in der Sammlung. Von Hand angelegte Karten erscheinen hier nicht, weil ihr Set unbekannt ist.</p>';
+    return;
+  }
+  const key = open.key;
+  box.innerHTML = `
+    <div class="actions" style="margin:0 0 12px"><button class="btn" data-action="closeSet">← Alle Sets</button>
+      <button class="btn primary" data-action="quickFromSet">Schnellerfassung</button></div>
+    <h2>${esc(open.setName)}</h2><p class="muted" id="setStatus">Kartenliste wird geladen …</p>
+    <div id="setBody"></div>`;
+  loadSetCards(open.lang, open.setId).then((data) => {
+    if (ui.setOpen !== key || ui.tab !== 'sets') return;
+    const official = data.official || open.official;
+    const n = (c) => parseInt(c.localId, 10);
+    const isMain = (c) => official && /^\d+$/.test(c.localId) && n(c) >= 1 && n(c) <= official;
+    const main = data.cards.filter(isMain), extra = data.cards.filter((c) => !isMain(c));
+    const has = (c) => open.cards.has(c.id);
+    const missingNums = main.filter((c) => !has(c)).map(n).sort((a, b) => a - b);
+    const haveMain = main.filter(has).length, haveExtra = extra.filter(has).length;
+    const unknown = [...open.cards.keys()].filter((id) => !data.cards.some((c) => c.id === id)).length;
+
+    let status = main.length
+      ? `Hauptset: ${haveMain} von ${main.length}` + (extra.length ? ` · Sonderkarten: ${haveExtra} von ${extra.length}` : '')
+      : `${haveMain + haveExtra} von ${data.cards.length} Karten`;
+    if (unknown) status += ` · ${unknown} Karte(n) aus der Sammlung stehen nicht in der Kartenliste der Datenbank`;
+    $('setStatus').textContent = status;
+
+    const shown = ui.onlyMissing ? data.cards.filter((c) => !has(c)) : data.cards;
+    $('setBody').innerHTML = `
+      ${main.length ? `<div class="box"><strong>Fehlende Nummern im Hauptset:</strong> ${missingNums.length ? esc(ranges(missingNums)) : 'keine – vollständig!'}
+        <div class="muted">Nummern nach Datenbank. Bei manchen Sets weicht sie von der aufgedruckten Nummer ab.</div></div>` : ''}
+      <label class="check"><input type="checkbox" id="onlyMissing" ${ui.onlyMissing ? 'checked' : ''}> Nur fehlende Karten zeigen</label>
+      <p class="muted">Farbige Karten sind vorhanden, graue fehlen noch. Eine fehlende Karte antippen, um sie hinzuzufügen.</p>
+      <div class="grid">${shown.map((c) => {
+        const own = open.cards.get(c.id);
+        return `<button class="tile ${own ? 'owned' : 'missing'}" ${own ? `data-action="editEntry" data-id="${esc(own.entryId)}"` : `data-action="pickCard" data-id="${esc(c.id)}" data-lang="${esc(open.lang)}"`}>
+          ${own ? `<span class="badge">×${own.qty}</span>` : ''}
+          ${c.image ? `<img loading="lazy" alt="" src="${esc(img(c.image, 'low'))}">` : '<div class="ph">kein Bild</div>'}
+          <div><strong>${esc(c.name)}</strong></div><div class="muted">Nr. ${esc(c.localId)}</div>${c.en ? EN_TAG : ''}</button>`;
+      }).join('')}</div>`;
+    $('onlyMissing').addEventListener('change', (ev) => { ui.onlyMissing = ev.target.checked; renderSets(); });
+  }).catch(() => {
+    if (ui.setOpen === key) $('setStatus').textContent = 'Die Kartenliste dieses Sets konnte nicht geladen werden. Besteht eine Internetverbindung?';
+  });
+}
+
+/* ---------- Schnellerfassung ---------- */
+// ui.quick = { lang, setId, name, cards, picks: Map('kartenId|n' oder 'kartenId|r' → Anzahl), busy, done }
+async function openQuick(lang, setId) {
+  if (ui.quick && ui.quick.busy) return;
+  if (ui.quick && ui.quick.picks.size && !(ui.quick.lang === lang && ui.quick.setId === setId)
+    && !confirm('Es gibt noch ungespeicherte Karten aus „' + ui.quick.name + '“. Verwerfen?')) return;
+  if (!(ui.quick && ui.quick.lang === lang && ui.quick.setId === setId && ui.quick.picks.size)) {
+    toast('Set wird geladen …');
+    let data;
+    try { data = await loadSetCards(lang, setId); } catch (err) { toast('Set konnte nicht geladen werden'); return; }
+    ui.quick = { lang, setId, name: data.name, cards: data.cards, picks: new Map(), busy: false, done: null };
+  }
+  showTab('neu'); renderQuick(); $('qInput') && $('qInput').focus();
+}
+function quickCount() { return [...ui.quick.picks.values()].reduce((a, b) => a + b, 0); }
+function quickOwned(id) { return state.entries.filter((e) => e.cardId === id && e.lang === ui.quick.lang).reduce((t, e) => t + (e.qty || 1), 0); }
+function quickTile(c) {
+  const q = ui.quick, n = q.picks.get(c.id + '|n') || 0, rv = q.picks.get(c.id + '|r') || 0, own = quickOwned(c.id);
+  return `<div class="tile qtile ${n || rv ? 'picked' : ''}" data-card="${esc(c.id)}">
+    ${n || rv ? `<span class="badge">${[n ? n + '×' : '', rv ? rv + '× R' : ''].filter(Boolean).join(' + ')}</span>` : ''}
+    <button class="plus" data-action="quickAdd" data-id="${esc(c.id)}" data-kind="n" aria-label="${esc(c.name)} hinzufügen">
+      ${c.image ? `<img loading="lazy" alt="" src="${esc(img(c.image, 'low'))}">` : '<div class="ph">kein Bild</div>'}
+      <div><strong>${esc(c.name)}</strong></div><div class="muted">Nr. ${esc(c.localId)}${own ? ` · schon ${own}×` : ''}</div>${c.en ? EN_TAG : ''}</button>
+    <div class="qbtns"><button data-action="quickSub" data-id="${esc(c.id)}" ${n || rv ? '' : 'disabled'} aria-label="${esc(c.name)} eins weniger">−1</button>
+      <button data-action="quickAdd" data-id="${esc(c.id)}" data-kind="r" aria-label="${esc(c.name)} als Reverse Holo">+1 Reverse</button></div></div>`;
+}
+function renderQuick() {
+  const q = ui.quick, box = $('quickView');
+  box.hidden = !q; $('searchView').hidden = !!q;
+  if (!q) { box.innerHTML = ''; return; }
+  if (q.done) { renderQuickDone(); return; }
+  const probe = { lang: q.lang, setId: q.setId, setName: q.name };
+  if (q.binderId === undefined) q.binderId = suggestBinder(probe);
+  box.innerHTML = `
+    <div class="actions" style="margin:0 0 12px"><button class="btn" data-action="closeQuick">← Zurück zur Suche</button></div>
+    <h2>Schnellerfassung: ${esc(q.name)}</h2>
+    <div class="box">
+      <div class="row">
+        <div><label for="qBinder">Ordner für alle</label><select id="qBinder"><option value="">– kein Ordner –</option>${state.binders.map((b) => `<option value="${esc(b.id)}" ${b.id === q.binderId ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
+        <div><label for="qCond">Zustand für alle</label><select id="qCond">${CONDITIONS.map((c) => `<option value="${c[0]}" ${c[0] === (q.cond || 'NM') ? 'selected' : ''}>${c[1]}</option>`).join('')}</select></div>
+      </div>
+      ${isPromo(probe) ? '' : `<label class="check"><input type="checkbox" id="qPromo" ${q.promo ? 'checked' : ''}> Alle sind Promo/Stempel-Karten (kommen im Ordner nach hinten)</label>`}
+      <p class="muted">Karten in anderem Zustand am besten in einem eigenen Durchgang erfassen.</p>
+      ${q.setId === '30th-c' ? '<p class="warn">Achtung: In diesem Set zählt die Datenbank 1–30. Die aufgedruckte Nummer passt nicht. Karten hier besser nach Namen anklicken.</p>' : ''}
+    </div>
+    <div class="box qbar">
+      <label for="qInput">Kartennummern eintippen, dann Enter</label>
+      <input id="qInput" autocomplete="off" placeholder="z. B. 25   oder   1-12, 18x2, 25r">
+      <p class="muted" style="margin:4px 0">18x2 = zwei Stück · 25r = Reverse Holo · 1-12 = alle von 1 bis 12</p>
+      <div id="qLast" role="status"></div>
+      <div class="actions"><strong id="qSum" style="align-self:center"></strong><span class="spacer"></span>
+        <button class="btn" data-action="quickClear">Auswahl leeren</button>
+        <button class="btn primary" id="qSave" data-action="quickSave">Speichern</button></div>
+    </div>
+    <div class="grid" id="qGrid">${q.cards.map(quickTile).join('')}</div>`;
+  $('qBinder').addEventListener('change', () => { q.binderId = $('qBinder').value; });
+  $('qCond').addEventListener('change', () => { q.cond = $('qCond').value; });
+  if ($('qPromo')) $('qPromo').addEventListener('change', () => { q.promo = $('qPromo').checked; });
+  $('qInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); quickType(); } });
+  quickSummary();
+}
+function quickSummary() {
+  const n = quickCount();
+  $('qSum').textContent = n ? (n === 1 ? '1 Karte ausgewählt' : n + ' Karten ausgewählt') : 'Noch nichts ausgewählt';
+  $('qSave').disabled = !n || ui.quick.busy;
+}
+function quickChange(id, kind, d) {
+  const q = ui.quick, k = id + '|' + kind, n = Math.min(99, Math.max(0, (q.picks.get(k) || 0) + d));
+  if (n) q.picks.set(k, n); else q.picks.delete(k);
+  const el = [...document.querySelectorAll('#qGrid .qtile')].find((x) => x.dataset.card === id);
+  if (el) el.outerHTML = quickTile(q.cards.find((c) => c.id === id));
+  quickSummary();
+}
+// "25", "025/165", "18x2", "25r", "25rx2", "1-12", mehrere mit Komma oder Leerzeichen getrennt
+function parseQuick(text, cards) {
+  const hits = [], bad = [];
+  for (const tok of text.replace(/\s*-\s*/g, '-').split(/[\s,;]+/).filter(Boolean)) {
+    const range = tok.match(/^(\d+)-(\d+)$/);
+    if (range) {
+      const lo = Math.min(+range[1], +range[2]), hi = Math.max(+range[1], +range[2]);
+      const found = cards.filter((c) => /^\d+$/.test(c.localId) && +c.localId >= lo && +c.localId <= hi);
+      if (found.length) found.forEach((c) => hits.push({ c, kind: 'n', n: 1 })); else bad.push(tok);
+      continue;
+    }
+    const find = (t) => cards.find((c) => normNo(c.localId) === normNo(t));
+    const m = tok.match(/^(.+?)(?:[x*](\d+))?$/i), n = m[2] === undefined ? 1 : +m[2];
+    let c = find(m[1]), kind = 'n';
+    if (!c && /.r$/i.test(m[1])) { c = find(m[1].slice(0, -1)); kind = 'r'; }
+    if (c && n >= 1 && n <= 99) hits.push({ c, kind, n }); else bad.push(tok);
+  }
+  return { hits, bad };
+}
+function quickType() {
+  const q = ui.quick, { hits, bad } = parseQuick($('qInput').value, q.cards);
+  if (!hits.length && !bad.length) return;
+  hits.forEach((h) => quickChange(h.c.id, h.kind, h.n));
+  const txt = hits.slice(0, 6).map((h) => `${h.n}× Nr. ${esc(h.c.localId)} ${esc(h.c.name)}${h.kind === 'r' ? ' (Reverse Holo)' : ''}`).join(', ');
+  $('qLast').innerHTML = (hits.length ? `<strong>Übernommen:</strong> ${txt}${hits.length > 6 ? ` und ${hits.length - 6} weitere` : ''}` : '')
+    + (bad.length ? `<div class="warn">Nicht erkannt: ${esc(bad.join(', '))}</div>` : '');
+  $('qInput').value = bad.join(' ');
+}
+async function quickSave() {
+  const q = ui.quick;
+  if (!q || q.busy || !q.picks.size) return;
+  q.busy = true; q.binderId = $('qBinder').value; q.cond = $('qCond').value;
+  document.querySelectorAll('#quickView button, #quickView input, #quickView select').forEach((x) => { x.disabled = true; });
+  const ids = q.cards.filter((c) => q.picks.has(c.id + '|n') || q.picks.has(c.id + '|r')).map((c) => c.id);
+  const loaded = new Map(); let next = 0, count = 0;
+  const work = async () => {
+    while (next < ids.length) {
+      const id = ids[next++];
+      for (let t = 0; t < 2 && !loaded.has(id); t++) {
+        try { loaded.set(id, await getCard(id, q.lang)); }
+        catch (err) { await new Promise((z) => setTimeout(z, 400)); }
+      }
+      $('qSum').textContent = `Lade Preise: ${++count} von ${ids.length} …`;
+    }
+  };
+  await Promise.all([work(), work(), work()]);
+  const b = state.binders.find((x) => x.id === q.binderId), done = [], failed = [];
+  for (const id of ids) {
+    const c = loaded.get(id);
+    if (!c) { failed.push(q.cards.find((x) => x.id === id).name); continue; }
+    for (const kind of ['n', 'r']) {
+      const n = q.picks.get(id + '|' + kind);
+      if (!n) continue;
+      const e = entryFromCard(c, q.lang);
+      if (kind === 'r') e.variant = 'reverse';
+      else if (e.variant === 'reverse') e.variant = 'normal';
+      const odd = kind === 'r' && e.variantsAvail.length > 0 && !e.variantsAvail.includes('reverse');
+      e.cond = q.cond; e.binderId = q.binderId; e.qty = n;
+      if (q.promo) e.promo = true;
+      const same = state.entries.find((x) => x.cardId === e.cardId && x.lang === e.lang && x.variant === e.variant && x.cond === e.cond && !!x.promo === !!e.promo && (x.binderId || '') === e.binderId && !x.graded);
+      if (same) { same.qty = (same.qty || 1) + n; done.push({ e: same, n, added: true, odd }); }
+      else { applyAuto(b, e); state.entries.push(e); done.push({ e, n, added: false, odd }); }
+      q.picks.delete(id + '|' + kind);
+    }
+  }
+  countChanges(done.length);
+  if (q.binderId && done.some((d) => isBack(d.e))) state.settings.promoBinder = q.binderId;
+  lastPlace.binderId = q.binderId; lastPlace.page = '';
+  await save();
+  q.busy = false; q.done = { list: done, failed };
+  render(); renderQuick(); document.querySelector('main').scrollTop = 0;
+}
+function renderQuickDone() {
+  const q = ui.quick, { list, failed } = q.done, b = state.binders.find((x) => x.id === q.binderId);
+  const pos = (d) => (d.e.page || 9999) * 100 + (d.e.slot || 0);
+  const rows = list.slice().sort((x, y) => pos(x) - pos(y)), cnt = list.reduce((t, d) => t + d.n, 0);
+  const noPlace = b ? list.filter((d) => !d.e.page || !d.e.slot).length : 0;
+  const small = b && b.size ? list.filter((d) => d.e.page && (d.e.page - 1) * b.pockets + (d.e.slot || 1) > b.size).length : 0;
+  $('quickView').innerHTML = `
+    <h2>${cnt === 1 ? '1 Karte' : cnt + ' Karten'} gespeichert</h2>
+    ${failed.length ? `<div class="box warn">Nicht gespeichert, weil die Daten nicht geladen werden konnten: ${esc(failed.join(', '))}. Diese Karten sind weiter ausgewählt.</div>` : ''}
+    ${noPlace ? `<div class="box warn">Bei ${noPlace} Einträgen fehlen Seite oder Fach. Bitte antippen und selbst eintragen.</div>` : ''}
+    ${small ? `<div class="box warn">Der Ordner ist zu klein: ${small} Einträge liegen hinter dem letzten Fach.</div>` : ''}
+    <div class="actions" style="margin:0 0 12px"><button class="btn primary" data-action="quickMore">Weitere Karten aus diesem Set</button>
+      <button class="btn" data-action="closeQuick">Fertig</button></div>
+    ${b ? '<p class="muted">Einsteckliste in der Reihenfolge des Ordners:</p>' : ''}
+    <ul class="list">${rows.map((d) => `<li><button class="item" data-action="editEntry" data-id="${esc(d.e.id)}">
+      <div class="txt"><div class="name">${d.e.page && d.e.slot ? `Seite ${d.e.page} · Fach ${d.e.slot}` : 'ohne Seite/Fach'}</div>
+        <div>${d.n}× ${esc(d.e.name)} <span class="muted">Nr. ${esc(d.e.number)}${d.e.variant !== 'normal' ? ' · ' + esc(VARIANTS[d.e.variant] || d.e.variant) : ''}</span></div>
+        ${d.added ? `<div class="muted">war schon vorhanden, jetzt ${d.e.qty}×</div>` : ''}
+        ${d.odd ? '<div class="warn">Laut Datenbank gibt es keine Reverse-Holo-Version. Bitte prüfen.</div>' : ''}${gradeTag(d.e)}</div></button></li>`).join('')}</ul>`;
+}
+window.addEventListener('beforeunload', (ev) => { if (ui.quick && ui.quick.picks.size) { ev.preventDefault(); ev.returnValue = ''; } });
+
+/* ---------- Tauschliste zum Verschicken ---------- */
+function openTradeList() {
+  const sets = ownedSets().filter((g) => !isPromo({ setName: g.setName }));
+  $('dlg').innerHTML = `
+  <form method="dialog" id="tradeForm">
+    <h2>Tauschliste erstellen</h2>
+    <p class="muted">Enthält eure doppelten Karten und die fehlenden aus diesen Sets:</p>
+    ${sets.map((g) => `<label class="check"><input type="checkbox" class="tlSet" value="${esc(g.key)}" ${g.official && g.cards.size / g.official < 0.1 ? '' : 'checked'}> ${esc(g.setName)}${g.lang !== 'de' ? ' (' + esc(LANGS[g.lang] || g.lang) + ')' : ''} <span class="muted">${g.cards.size}${g.official ? ' von ' + g.official : ''}</span></label>`).join('') || '<p class="muted">Noch keine Sets mit Karten vorhanden.</p>'}
+    <h2>Inhalt</h2>
+    <label class="check"><input type="checkbox" id="tlValue"> Werte der doppelten Karten mitschicken</label>
+    <p class="muted">Bei „fehlt“ zählt nur das Hauptset, keine Sonderkarten.</p>
+    <div class="actions"><button type="button" class="btn" data-action="closeDlg">Abbrechen</button><span class="spacer"></span>
+      <button type="button" class="btn" data-action="tradeCopy">Als Text kopieren</button>
+      <button type="button" class="btn primary" data-action="tradeFile">Datei speichern</button></div>
+  </form>`;
+  $('dlg').showModal();
+}
+async function tradeListData() {
+  const keys = [...document.querySelectorAll('.tlSet:checked')].map((x) => x.value), values = $('tlValue').checked;
+  const have = tradeGroups().sort((a, b) => (a.e.setName || '').localeCompare(b.e.setName || '', 'de') || String(a.e.number || '').localeCompare(String(b.e.number || ''), 'de', { numeric: true }));
+  const miss = [], failed = [];
+  for (const g of ownedSets().filter((x) => keys.includes(x.key))) {
+    try {
+      const d = await loadSetCards(g.lang, g.setId), off = d.official || g.official;
+      const main = off ? d.cards.filter((c) => /^\d+$/.test(c.localId) && +c.localId >= 1 && +c.localId <= off) : d.cards;
+      miss.push({ name: g.setName + (g.lang !== 'de' ? ' (' + (LANGS[g.lang] || g.lang) + ')' : ''), cards: main.filter((c) => !g.cards.has(c.id)) });
+    } catch (err) { failed.push(g.setName); }
+  }
+  return { have, miss, values, failed };
+}
+function haveLine(g, values) {
+  const e = g.e, v = g.unknown && !g.trade ? null : g.trade / g.spare;
+  const conds = [...new Set(g.es.map((x) => x.cond))].join('/');
+  return [`${g.spare}× ${e.name}`, e.setName, e.number ? 'Nr. ' + e.number : '', e.variant !== 'normal' ? VARIANTS[e.variant] || e.variant : '', e.promo ? 'Promo/Stempel' : '',
+    e.lang !== 'de' ? LANGS[e.lang] || e.lang : '', conds, values && v !== null ? 'je ca. ' + EUR.format(v) : ''].filter(Boolean).join(' · ');
+}
+async function tradeFile() {
+  const d = await tradeListData(), title = 'Tauschliste' + (state.settings.owner ? ' ' + state.settings.owner : '');
+  const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
+<style>body{font:16px/1.45 system-ui,sans-serif;margin:0 auto;max-width:720px;padding:16px;color:#1b2430;background:#fff}h1{font-size:1.4rem;margin:0}h2{font-size:1.15rem;margin:24px 0 6px;border-bottom:2px solid #1f3a5f}ul{list-style:none;margin:0;padding:0}li{padding:7px 0;border-bottom:1px solid #d9dde4}summary{font-weight:700;padding:10px 0}p{color:#5d6878;margin:4px 0}</style></head><body>
+<h1>${esc(title)}</h1><p>Stand: ${fmtDate(today())}</p>
+<h2>Haben wir doppelt (${d.have.reduce((t, g) => t + g.spare, 0)})</h2>
+${d.have.length ? `<ul>${d.have.map((g) => `<li>${esc(haveLine(g, d.values))}</li>`).join('')}</ul>` : '<p>Zurzeit keine.</p>'}
+<h2>Fehlt uns noch</h2>
+${d.miss.map((m) => `<details open><summary>${esc(m.name)}: ${m.cards.length ? m.cards.length + ' fehlen' : 'vollständig'}</summary><ul>${m.cards.map((c) => `<li>Nr. ${esc(c.localId)} · ${esc(c.name)}</li>`).join('')}</ul></details>`).join('') || '<p>Kein Set ausgewählt.</p>'}
+${d.failed.length ? `<p>Nicht geladen: ${esc(d.failed.join(', '))}</p>` : ''}
+</body></html>`;
+  download(fileStem().replace('kartenordner', 'tauschliste') + '.html', html, 'text/html;charset=utf-8');
+  $('dlg').close(); toast(d.failed.length ? 'Gespeichert, aber nicht alle Sets waren ladbar' : 'Tauschliste gespeichert');
+}
+async function tradeCopy() {
+  const d = await tradeListData();
+  const text = ['Haben wir doppelt:', ...(d.have.length ? d.have.map((g) => '- ' + haveLine(g, d.values)) : ['- zurzeit keine']), '', 'Fehlt uns noch:',
+    ...(d.miss.length ? d.miss.map((m) => `- ${m.name}: ${m.cards.length ? (m.cards.every((c) => /^\d+$/.test(c.localId)) ? 'Nr. ' + ranges(m.cards.map((c) => +c.localId).sort((a, b) => a - b)) : m.cards.map((c) => c.localId).join(', ')) : 'vollständig'}`) : ['- kein Set ausgewählt'])];
+  if (d.failed.length) text.push('', 'Nicht geladen: ' + d.failed.join(', '));
+  try { await navigator.clipboard.writeText(text.join('\n')); $('dlg').close(); toast('Text kopiert – jetzt in eine Nachricht einfügen'); }
+  catch (err) { toast('Kopieren nicht möglich – bitte „Datei speichern“ nutzen'); }
+}
+
+/* ---------- Sammlung ---------- */
+function renderCollection() {
+  const q = $('fSearch').value.trim().toLowerCase(), bf = $('fBinder').value, sort = $('fSort').value;
+  let list = state.entries.filter((e) => {
+    if ($('fGrade').checked && !['yes', 'maybe'].includes(gradeAdvice(e))) return false;
+    if (bf === '-' && e.binderId && binderName(e.binderId)) return false;
+    if (bf && bf !== '-' && e.binderId !== bf) return false;
+    if (!q) return true;
+    return [e.name, e.enName, e.setName, e.number, e.note, e.cardId].some((f) => String(f || '').toLowerCase().includes(q)) || (words(q).length > 0 && matchWords([e.name, e.enName, e.setName, e.number].join(' '), words(q)));
+  });
+  const place = (e) => [binderName(e.binderId) || '￿', String(e.page || 99999).padStart(5, '0'), String(e.slot || 99999).padStart(5, '0')].join('|');
+  if (sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  else if (sort === 'value') list.sort((a, b) => (totalValue(b) || 0) - (totalValue(a) || 0));
+  else if (sort === 'place') list.sort((a, b) => place(a).localeCompare(place(b), 'de'));
+  else list = list.slice().reverse().sort((a, b) => (b.added || '').localeCompare(a.added || ''));
+  const cnt = list.reduce((s, e) => s + (e.qty || 1), 0), val = list.reduce((s, e) => s + (totalValue(e) || 0), 0);
+  $('listInfo').textContent = state.entries.length
+    ? `${list.length} Einträge, ${cnt} Karten, Wert ca. ${EUR.format(val)}`
+    : 'Die Sammlung ist noch leer. Über „Hinzufügen“ kommt die erste Karte hinein.';
+  $('entryList').innerHTML = list.map((e) => entryRow(e, true)).join('');
+
+  renderBackupHint();
+}
+// Zählt geänderte Einträge seit dem letzten Backup
+const BACKUP_AFTER = 20;
+function countChanges(n) { state.settings.changes = (state.settings.changes || 0) + n; }
+function renderBackupHint() {
+  const lb = state.settings.lastBackup, ch = state.settings.changes || 0;
+  const old = !lb || (Date.now() - new Date(lb).getTime()) > 30 * 864e5;
+  const show = ch >= BACKUP_AFTER || (state.entries.length >= 5 && old);
+  $('backupHint').innerHTML = !show ? '' : `<div class="box warn">${lb ? 'Das letzte Backup ist vom ' + fmtDate(lb) + '.' : 'Es gibt noch kein Backup.'}${ch ? ` Seitdem ${ch === 1 ? 'wurde 1 Eintrag' : `wurden ${ch} Einträge`} geändert.`.replace('Seitdem', lb ? 'Seitdem' : 'Bisher') : ''}
+    <div class="actions"><button class="btn primary" data-action="exportJson">Backup jetzt speichern</button></div></div>`;
+}
+// Mehrfach vorhandene Karten: gleiche Karte, Sprache und Variante, auch über mehrere Einträge verteilt.
+// Ein Exemplar bleibt in der Sammlung (bewertete zuerst, sonst das wertvollste), der Rest gilt als tauschbar.
+function tradeGroups() {
+  const map = new Map();
+  for (const e of state.entries) {
+    const id = e.cardId || [e.name, e.setName, normNo(e.number)].join('/').toLowerCase();
+    const k = [e.lang, id, e.variant, e.promo ? 'promo' : ''].join('|');
+    if (!map.has(k)) map.set(k, []);
+    map.get(k).push(e);
+  }
+  const out = [];
+  for (const es of map.values()) {
+    const copies = es.flatMap((e) => Array(e.qty || 1).fill(e))
+      .sort((a, b) => (b.graded ? 1 : 0) - (a.graded ? 1 : 0) || (unitValue(b) || 0) - (unitValue(a) || 0));
+    if (copies.length < 2) continue;
+    const sum = (l) => l.reduce((t, e) => t + (unitValue(e) || 0), 0);
+    out.push({ e: es[0], es, qty: copies.length, spare: copies.length - 1, total: sum(copies), trade: sum(copies.slice(1)), unknown: copies.some((e) => unitValue(e) === null) });
+  }
+  return out;
+}
+function renderTrade() {
+  const all = tradeGroups(), q = $('tSearch').value.trim().toLowerCase(), sort = $('tSort').value;
+  const list = all.filter((g) => !q || [g.e.name, g.e.setName, g.e.number].some((f) => String(f || '').toLowerCase().includes(q)) || (words(q).length > 0 && matchWords([g.e.name, g.e.setName, g.e.number].join(' '), words(q))));
+  const byName = (a, b) => a.e.name.localeCompare(b.e.name, 'de');
+  if (sort === 'name') list.sort(byName);
+  else if (sort === 'set') list.sort((a, b) => (a.e.setName || '').localeCompare(b.e.setName || '', 'de') || String(a.e.number || '').localeCompare(String(b.e.number || ''), 'de', { numeric: true }));
+  else list.sort((a, b) => b.trade - a.trade || byName(a, b));
+  const add = (f) => list.reduce((t, g) => t + g[f], 0);
+  $('tradeSum').innerHTML = !all.length ? 'Noch keine Karte ist mehrfach vorhanden. Die Stückzahl steht beim Erfassen im Feld „Anzahl“.'
+    : !list.length ? 'Keine passende Karte gefunden.'
+    : `<strong>${add('spare')} Karten zum Tauschen, Wert ca. ${EUR.format(add('trade'))}</strong><br>
+      ${list.length} verschiedene Karten sind mehrfach vorhanden, zusammen ${add('qty')} Stück, Gesamtwert ca. ${EUR.format(add('total'))}.
+      <div class="muted">Je Karte bleibt ein Exemplar in der Sammlung.${list.some((g) => g.unknown) ? ' Karten ohne bekannten Preis zählen mit 0 €.' : ''}</div>`;
+  $('tradeList').innerHTML = list.map((g) => {
+    const e = g.e, one = g.es.length === 1;
+    const sub = [e.setName, e.number ? 'Nr. ' + e.number : '', e.variant !== 'normal' ? VARIANTS[e.variant] || e.variant : '', e.promo ? 'Promo/Stempel' : '', one ? e.cond : ''].filter(Boolean).join(' · ');
+    const money = (v) => g.unknown && !v ? '–' : 'ca. ' + EUR.format(v);
+    return `<li><button class="item" data-action="editEntry" data-id="${esc(e.id)}">
+      ${e.image ? `<img class="thumb" loading="lazy" alt="" src="${esc(img(e.image, 'low'))}">` : '<div class="thumb none">kein Bild</div>'}
+      <div class="txt"><div class="name">${esc(e.name)}</div><div class="muted">${esc(sub)}</div>
+        <div><strong>${g.spare}× zum Tauschen</strong> <span class="muted">(${g.qty}× vorhanden)</span></div>
+        ${one ? `<div class="muted">${esc(placeText(e))}</div>` : ''}</div>
+      <div class="val">${money(g.trade)}<div class="muted">gesamt ${money(g.total)}</div></div></button>
+      ${one ? '' : `<div class="actions" style="margin:6px 0 14px">${g.es.map((x) => `<button class="btn" data-action="editEntry" data-id="${esc(x.id)}">${x.qty || 1}× ${esc(x.cond)} · ${esc(placeText(x))}</button>`).join('')}</div>`}</li>`;
+  }).join('');
+}
+function renderFilters() {
+  const sel = $('fBinder'), cur = sel.value;
+  sel.innerHTML = '<option value="">Alle</option>' + state.binders.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('') + '<option value="-">Ohne Ordner</option>';
+  sel.value = [...sel.options].some((o) => o.value === cur) ? cur : '';
+}
+function render() {
+  const cnt = state.entries.reduce((s, e) => s + (e.qty || 1), 0), val = state.entries.reduce((s, e) => s + (totalValue(e) || 0), 0);
+  $('summary').textContent = (state.settings.owner ? state.settings.owner + ' · ' : '') + cnt + ' Karten · Wert ca. ' + EUR.format(val);
+  renderFilters(); renderCollection(); renderBinders();
+  if (ui.tab === 'sets') renderSets();
+  if (ui.tab === 'tausch') renderTrade();
+  if (ui.quick && ui.quick.done) {
+    ui.quick.done.list = ui.quick.done.list.map((d) => ({ ...d, e: state.entries.find((x) => x.id === d.e.id) })).filter((d) => d.e);
+    renderQuick();
+  }
+  const lb = state.settings.lastBackup;
+  $('backupInfo').textContent = lb ? 'Letztes Backup: ' + fmtDate(lb) : 'Noch kein Backup gespeichert.';
+}
+function showTab(tab) {
+  ui.tab = tab;
+  for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== 'tab-' + tab;
+  for (const b of document.querySelectorAll('nav button')) {
+    if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  }
+  if (tab === 'neu' && !$('sSet').options[1]) fillSets();
+  if (tab === 'sets') renderSets();
+  if (tab === 'tausch') renderTrade();
+  document.querySelector('main').scrollTop = 0;
+}
+
+/* ---------- Backup ---------- */
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function fileStem() {
+  const o = (state.settings.owner || '').replace(/[^\wäöüÄÖÜß-]+/g, '_');
+  return (TEST ? 'TEST-' : '') + 'kartenordner' + (o ? '-' + o : '') + '-' + today();
+}
+async function exportJson() {
+  state.settings.lastBackup = new Date().toISOString();
+  state.settings.changes = 0;
+  await save();
+  download(fileStem() + '.json', JSON.stringify({ app: 'kartenordner', ...state }, null, 1), 'application/json');
+  render(); toast('Backup-Datei erstellt');
+}
+function exportCsv() {
+  const head = ['Name', 'Set', 'Nummer', 'Sprache', 'Variante', 'Zustand', 'Anzahl', 'Ordner', 'Seite', 'Fach', 'Wert je Karte', 'Wert gesamt', 'Erfasst am', 'Notiz', 'Karten-ID', 'Bewerten', 'Promo'];
+  const de = (n) => n === null ? '' : n.toFixed(2).replace('.', ',');
+  const cell = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const rows = state.entries.map((e) => [e.name, e.setName, e.number, LANGS[e.lang] || e.lang, VARIANTS[e.variant] || e.variant, e.cond, e.qty,
+    binderName(e.binderId), e.page, e.slot, de(unitValue(e)), de(totalValue(e)), fmtDate(e.added), e.note, e.cardId || '', GRADE_LABEL[gradeAdvice(e)] || '', isBack(e) ? 'ja' : ''].map(cell).join(';'));
+  download(fileStem() + '.csv', '﻿' + [head.map(cell).join(';'), ...rows].join('\r\n'), 'text/csv;charset=utf-8');
+}
+async function importJson(file) {
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data || !Array.isArray(data.entries) || !Array.isArray(data.binders)) throw new Error('Format');
+    if (state.entries.length && !confirm(`Backup mit ${data.entries.length} Einträgen einlesen? Die aktuelle Sammlung (${state.entries.length} Einträge) wird dabei ersetzt.`)) return;
+    state = { version: 1, entries: data.entries, binders: data.binders, settings: { lang: 'de', owner: '', lastBackup: null, ...(data.settings || {}), changes: 0 } };
+    await save(); applySettings(); render(); toast('Backup eingelesen');
+  } catch (err) { toast('Diese Datei ist kein gültiges Kartenordner-Backup'); }
+}
+async function refreshPrices() {
+  const keys = [...new Set(state.entries.filter((e) => e.cardId).map((e) => e.lang + '|' + e.cardId))];
+  if (!keys.length) { toast('Keine Karten mit Datenbank-Eintrag vorhanden'); return; }
+  let ok = 0, fail = 0;
+  for (let i = 0; i < keys.length; i++) {
+    const [lang, id] = keys[i].split('|');
+    $('priceProgress').textContent = `Aktualisiere ${i + 1} von ${keys.length} …`;
+    try {
+      const c = await getCard(id, lang);
+      state.entries.forEach((e) => { if (e.cardId === id && e.lang === lang) updateFromCard(e, c); });
+      ok++;
+    } catch (err) { fail++; }
+    await new Promise((r) => setTimeout(r, 150)); // Rücksicht auf den kostenlosen Dienst
+  }
+  await save(); render();
+  $('priceProgress').textContent = `Fertig: ${ok} aktualisiert` + (fail ? `, ${fail} fehlgeschlagen.` : '.');
+}
+
+/* ---------- Online-Speicherung (SeaTable) ----------
+   Gearbeitet wird immer auf der lokalen Kopie. Der Abgleich vergleicht je Eintrag drei Stände:
+   lokal, online und den zuletzt gemeinsam gespeicherten (sync.base). Der Schlüssel liegt nur in
+   diesem Browser unter "sync", nie im Backup und nie im Code. */
+const SEA = 'https://cloud.seatable.io';
+const T_CARDS = 'Karten', T_BINDERS = 'Ordner';
+const CARD_COLS = [['Name', 'text'], ['Set', 'text'], ['Nummer', 'text'], ['Sprache', 'text'], ['Variante', 'text'], ['Zustand', 'text'], ['Anzahl', 'number'],
+  ['Ordner', 'text'], ['Seite', 'number'], ['Fach', 'number'], ['Wert je Karte', 'number'], ['Eigener Wert', 'number'], ['Erfasst am', 'text'], ['Notiz', 'text'],
+  ['Promo', 'text'], ['App-ID', 'text'], ['App-Daten', 'text']];
+const BINDER_COLS = [['Name', 'text'], ['Fächer je Seite', 'number'], ['Fächer gesamt', 'number'], ['App-ID', 'text'], ['App-Daten', 'text']];
+const AUTO_WAIT = 45e3, AUTO_GAP = 180e3, STALE_MS = 600e3;
+let sync = { token: '', uuid: '', base: null, tombs: {}, last: null, calls: 0, month: '' };
+const net = { busy: false, checked: false, timer: null, error: '', guard: null, access: null, notes: [] };
+
+function stable(o) {
+  if (Array.isArray(o)) return '[' + o.map((x) => stable(x === undefined ? null : x)).join(',') + ']';
+  if (o && typeof o === 'object') return '{' + Object.keys(o).sort().filter((k) => o[k] !== undefined).map((k) => JSON.stringify(k) + ':' + stable(o[k])).join(',') + '}';
+  return JSON.stringify(o);
+}
+function syncSave() { return kvSet('sync', sync); }
+function emptyBase() { return { entries: {}, binders: {} }; }
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function seaFetch(path, opt, isRetry) {
+  const month = today().slice(0, 7);
+  if (sync.month !== month) { sync.month = month; sync.calls = 0; }
+  let res;
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 40e3);
+  try { res = await fetch(SEA + path, { ...opt, signal: ctl.signal }); }
+  catch (err) { throw new Error('Keine Verbindung zu SeaTable. Die Änderungen bleiben hier gespeichert und werden später übertragen.'); }
+  finally { clearTimeout(tm); }
+  if (res.status === 429) {
+    if (!isRetry) { await wait(5000); return seaFetch(path, opt, true); }
+    throw new Error('SeaTable meldet: zu viele Zugriffe. Entweder kurz warten, oder das Monatskontingent ist verbraucht.');
+  }
+  const text = await res.text();
+  let data = {}; try { data = text ? JSON.parse(text) : {}; } catch (err) { /* keine JSON-Antwort */ }
+  if (!res.ok) { const e = new Error(`SeaTable-Fehler ${res.status}: ${data.error_message || data.error_msg || data.detail || text.slice(0, 120) || 'ohne Text'}`); e.status = res.status; throw e; }
+  return data;
+}
+async function login(token) {
+  let d;
+  try { d = await seaFetch('/api/v2.1/dtable/app-access-token/', { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } }); }
+  catch (err) { if (err.status === 401 || err.status === 403) throw new Error('SeaTable lehnt den Schlüssel ab. Bitte prüfen, ob er vollständig kopiert wurde und noch gültig ist.'); throw err; }
+  if (!d.access_token || !d.dtable_uuid) throw new Error('Unerwartete Antwort von SeaTable bei der Anmeldung.');
+  let perm = 'rw';
+  try { perm = JSON.parse(atob(d.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).permission || 'rw'; } catch (err) { /* unbekannt: Schreiben versuchen */ }
+  net.access = { jwt: d.access_token, uuid: d.dtable_uuid, name: d.dtable_name || '', readOnly: perm === 'r', until: Date.now() + 2 * 864e5 };
+}
+async function sea(method, path, body, query) {
+  for (let t = 0; ; t++) {
+    if (!net.access || net.access.until < Date.now()) await login(sync.token);
+    sync.calls = (sync.calls || 0) + 1;
+    try {
+      return await seaFetch(`/api-gateway/api/v2/dtables/${net.access.uuid}/${path}/` + (query ? '?' + new URLSearchParams(query) : ''), {
+        method, headers: { Authorization: 'Bearer ' + net.access.jwt, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {}) });
+    } catch (err) {
+      if (err.status === 401 && t === 0) { net.access = null; continue; }
+      throw err;
+    }
+  }
+}
+// Tabellen und Spalten anlegen bzw. prüfen (SeaTable verschluckt unbekannte Spalten ohne Fehlermeldung)
+async function ensureTables() {
+  const meta = await sea('GET', 'metadata');
+  const tables = (meta.metadata && meta.metadata.tables) || [];
+  for (const [name, cols] of [[T_CARDS, CARD_COLS], [T_BINDERS, BINDER_COLS]]) {
+    const t = tables.find((x) => x.name === name);
+    const missing = t ? cols.filter(([c]) => !(t.columns || []).some((x) => x.name === c)) : cols;
+    if (!missing.length) continue;
+    if (net.access.readOnly) throw new Error(`In SeaTable fehlt die Tabelle „${name}“ oder eine ihrer Spalten. Mit einem Nur-Lese-Schlüssel kann die App sie nicht anlegen.`);
+    if (!t) await sea('POST', 'tables', { table_name: name, lang: 'de', columns: cols.map(([c, type]) => ({ column_name: c, column_type: type })) });
+    else for (const [c, type] of missing) await sea('POST', 'columns', { table_name: name, column_name: c, column_type: type });
+  }
+  net.checked = true;
+}
+async function readRows(table) {
+  const out = [];
+  for (let start = 0; ; start += 1000) {
+    const d = await sea('GET', 'rows', null, { table_name: table, start, limit: 1000, convert_keys: 'true' });
+    if (!Array.isArray(d.rows)) throw new Error('Unerwartete Antwort von SeaTable beim Lesen.');
+    out.push(...d.rows);
+    if (d.rows.length < 1000) return out;
+  }
+}
+const round2 = (n) => n === null ? null : Math.round(n * 100) / 100;
+const orNull = (v) => v === '' || v === undefined ? null : v;
+function rowOf(kind, o, rev) {
+  const data = JSON.stringify({ v: rev, d: o });
+  if (kind === 'binders') return { Name: o.name, 'Fächer je Seite': orNull(o.pockets), 'Fächer gesamt': orNull(o.size), 'App-ID': o.id, 'App-Daten': data };
+  return { Name: o.name, Set: o.setName || '', Nummer: String(o.number ?? ''), Sprache: LANGS[o.lang] || o.lang, Variante: VARIANTS[o.variant] || o.variant, Zustand: o.cond, Anzahl: o.qty || 1,
+    Ordner: binderName(o.binderId), Seite: orNull(o.page), Fach: orNull(o.slot), 'Wert je Karte': round2(unitValue(o)), 'Eigener Wert': orNull(o.manual), 'Erfasst am': o.added || '', Notiz: o.note || '',
+    Promo: isBack(o) ? 'ja' : '', 'App-ID': o.id, 'App-Daten': data };
+}
+// Online-Zeilen einlesen; in SeaTable von Hand geänderte Werte (Anzahl, Zustand, Eigener Wert, Notiz) übernehmen
+function parseRows(kind, rows) {
+  const items = {}, doubles = []; let foreign = 0, broken = 0;
+  for (const r of rows) {
+    const id = r['App-ID'];
+    if (!id) { if (r.Name) foreign++; continue; }
+    if (items[id]) { doubles.push(r._id); continue; }
+    let p; try { p = JSON.parse(r['App-Daten']); } catch (err) { p = null; }
+    if (!p || !p.d || p.d.id !== id) { broken++; items[id] = { rid: r._id, broken: true }; continue; }
+    const o = p.d; let hand = false;
+    if (kind === 'entries') {
+      const set = (k, v) => { if (o[k] !== v) { o[k] = v; hand = true; } };
+      const q = num(r.Anzahl), m = num(r['Eigener Wert']), c = String(r.Zustand || '').trim().toUpperCase(), n = String(r.Notiz || '').trim();
+      if (q !== null && q >= 1) set('qty', Math.floor(q));
+      if (m !== null && m >= 0) set('manual', m);
+      if (CONDITIONS.some((x) => x[0] === c)) set('cond', c);
+      if (n && n !== String(o.note || '').trim()) set('note', n);
+    }
+    items[id] = { rid: r._id, o, v: p.v || 0, hand, folder: r.Ordner || '' };
+  }
+  return { items, doubles, foreign, broken };
+}
+// Drei-Wege-Vergleich. Liefert neuen lokalen Stand und die nötigen Online-Änderungen, ändert selbst nichts.
+function mergeKind(kind, locals, remote, base, tombs) {
+  const L = {}, out = { list: [], add: [], upd: [], del: [], base: {}, pulled: 0, goneHere: [], goneOnline: [], conflicts: [] };
+  locals.forEach((x) => { L[x.id] = x; });
+  const now = Date.now(), nameOf = (o) => o.name || 'ohne Name';
+  const push = (o, r, b) => {
+    const v = Math.max((r && r.v) || 0, (b && b.v) || 0, (tombs[o.id] && tombs[o.id].v) || 0) + 1;
+    (r ? out.upd : out.add).push({ id: o.id, rid: r && r.rid, o, v });
+  };
+  const ids = [...new Set([...locals.map((x) => x.id), ...Object.keys(remote), ...Object.keys(base)])];
+  for (const id of ids) {
+    const l = L[id], b = base[id]; let r = remote[id];
+    const lj = l && stable(l), bj = b && b.j, fresh = b && now - (b.t || 0) < STALE_MS;
+    if (r && r.broken) { // unlesbare Zeile: nie als gelöscht werten, aus der lokalen Kopie reparieren
+      if (l) { out.list.push(l); push(l, r, b); } else if (b) out.base[id] = b;
+      continue;
+    }
+    // Liefert SeaTable kurz nach dem Schreiben noch den alten Stand, gilt der zuletzt übertragene
+    if (b && fresh && (!r || r.v < b.v)) r = { rid: r && r.rid, o: JSON.parse(bj), v: b.v, folder: null, lag: true };
+    if (!b && !l && r && tombs[id] && now - tombs[id].t < STALE_MS && r.v <= tombs[id].v) { out.del.push({ id, rid: r.rid, v: r.v }); continue; }
+    const rj = r && stable(r.o);
+    if (!l && !r) continue;
+    if (l && r) {
+      if (lj === rj) { out.list.push(l); out.base[id] = { j: lj, v: r.v, t: (b && b.t) || 0 }; if (r.hand) push(l, r, b); else if (!r.lag && kind === 'entries') r.same = true; continue; }
+      if (b && lj === bj) { out.list.push(r.o); out.pulled++; if (r.hand) push(r.o, r, b); out.base[id] = { j: rj, v: r.v, t: 0 }; continue; }
+      if (r.lag && !r.rid) { out.list.push(l); out.base[id] = b; out.later = true; continue; } // Zeile noch nicht sichtbar: beim nächsten Mal
+      if (b && rj === bj) { out.list.push(l); out.base[id] = b; push(l, r, b); continue; }
+      // beide geändert: feldweise zusammenführen, bei demselben Feld gilt dieses Gerät
+      const bo = b ? JSON.parse(bj) : {}, m = {}; let clash = false;
+      for (const k of new Set([...Object.keys(l), ...Object.keys(r.o)])) {
+        const a = stable(l[k]), c = stable(r.o[k]), z = stable(bo[k]);
+        const v = a === z ? r.o[k] : l[k];
+        if (a !== z && c !== z && a !== c) clash = true;
+        if (v !== undefined) m[k] = v;
+      }
+      if (clash) out.conflicts.push(nameOf(m));
+      out.list.push(m); out.pulled++; out.base[id] = { j: rj, v: r.v, t: 0 }; push(m, r, b);
+    } else if (l) {
+      if (!b) { out.list.push(l); push(l, null, null); }                                   // hier neu
+      else if (lj === bj) out.goneOnline.push(l);                                          // online gelöscht
+      else { out.list.push(l); push(l, null, b); }                                         // online gelöscht, hier geändert: behalten
+    } else {
+      if (!b) { out.list.push(r.o); out.pulled++; out.base[id] = { j: rj, v: r.v, t: 0 }; if (r.hand) push(r.o, r, b); } // online neu
+      else if (rj === bj) { out.goneHere.push(nameOf(r.o)); if (r.rid) out.del.push({ id, rid: r.rid }); else { out.base[id] = b; out.later = true; } }
+      else { out.list.push(r.o); out.pulled++; out.base[id] = { j: rj, v: r.v, t: 0 }; if (r.hand) push(r.o, r, b); } // hier gelöscht, online geändert: behalten
+    }
+  }
+  return out;
+}
+const tooMany = (n, total) => n > 5 && n > total * 0.2;
+function guardFor(m) {
+  const online = m.entries.goneOnline.length, here = m.entries.goneHere.length;
+  const bOnline = m.binders.goneOnline.length, bHere = m.binders.goneHere.length;
+  const nB = Object.keys(sync.base.entries).length;
+  if (tooMany(online, nB) || (online && online === nB && nB > 1) || (bOnline && bOnline === state.binders.length && nB > 5)) return { side: 'online', n: online, b: bOnline };
+  if (tooMany(here, nB) || (here && here === nB && nB > 1)) return { side: 'here', n: here, b: bHere };
+  return null;
+}
+async function writeRows(kind, table, m, base, tombs) {
+  const chunk = async (list, fn) => { for (let i = 0; i < list.length; i += 500) { await fn(list.slice(i, i + 500)); await syncSave(); } };
+  const done = (part) => part.forEach((x) => { base[x.id] = { j: stable(x.o), v: x.v, t: Date.now() }; });
+  await chunk(m.add, async (p) => { await sea('POST', 'rows', { table_name: table, rows: p.map((x) => rowOf(kind, x.o, x.v)) }); done(p); });
+  await chunk(m.upd, async (p) => { await sea('PUT', 'rows', { table_name: table, updates: p.map((x) => ({ row_id: x.rid, row: rowOf(kind, x.o, x.v) })) }); done(p); });
+  await chunk(m.del, async (p) => { await sea('DELETE', 'rows', { table_name: table, row_ids: p.map((x) => x.rid) }); p.forEach((x) => { tombs[x.id] = { t: Date.now(), v: base[x.id] ? base[x.id].v : x.v || 0 }; delete base[x.id]; }); });
+}
+const editing = () => $('dlg').open || (ui.quick && (ui.quick.busy || false));
+// decision: Antwort auf die Rückfrage bei vielen Löschungen ('delete' oder 'keep')
+async function runSync(opt = {}) {
+  if (!sync.token || net.busy) return false;
+  if (net.guard && !opt.decision) return false;
+  clearTimeout(net.timer); net.timer = null;
+  net.busy = true; net.error = ''; renderSync();
+  let ok = false;
+  try {
+    if (!net.access || net.access.until < Date.now()) await login(sync.token);
+    if (sync.uuid && sync.uuid !== net.access.uuid) throw new Error('Der Schlüssel gehört zu einer anderen SeaTable-Base. Bitte trennen und neu verbinden.');
+    if (!net.checked) await ensureTables();
+    const rb = parseRows('binders', await readRows(T_BINDERS)), rc = parseRows('entries', await readRows(T_CARDS));
+    if (opt.first) {
+      const mine = state.entries.length, theirs = Object.keys(rc.items).length;
+      const common = state.entries.filter((e) => rc.items[e.id]).length;
+      if (mine && theirs && !confirm(`Online liegen ${theirs} Karten in „${net.access.name}“, auf diesem Gerät ${mine}. Davon sind ${common} dieselben Einträge.\n\nBeide Bestände zusammenführen? Bei „Abbrechen“ wird nichts verändert.`)) { const e = new Error('Abgebrochen. Es wurde nichts verändert.'); e.cancel = true; throw e; }
+      sync.uuid = net.access.uuid;
+    }
+    if (editing()) { net.busy = false; planSync(15e3); renderSync(); return false; }
+    // Ab hier bis zum lokalen Speichern keine Unterbrechung, damit keine Eingabe dazwischenkommt
+    sync.base = sync.base || emptyBase(); sync.tombs = sync.tombs || {};
+    for (const k of Object.keys(sync.tombs)) if (Date.now() - sync.tombs[k].t > STALE_MS) delete sync.tombs[k];
+    const calc = () => ({ binders: mergeKind('binders', state.binders, rb.items, sync.base.binders, sync.tombs), entries: mergeKind('entries', state.entries, rc.items, sync.base.entries, sync.tombs) });
+    let m = calc();
+    const g = guardFor(m);
+    if (g && !opt.decision) { net.guard = g; net.busy = false; renderSync(); return false; }
+    if (opt.decision === 'keep') {
+      sync.tombs = {};
+      for (const k of ['binders', 'entries']) {
+        const here = new Set((k === 'entries' ? state.entries : state.binders).map((x) => x.id));
+        const items = k === 'entries' ? rc.items : rb.items;
+        for (const id of Object.keys(sync.base[k])) if (here.has(id) !== !!items[id]) delete sync.base[k][id];
+      }
+      m = calc();
+    }
+    net.guard = null;
+    state.binders = m.binders.list; state.entries = m.entries.list;
+    // Karten, deren Ordner es nicht mehr gibt, verlieren wie beim normalen Löschen ihren Platz
+    for (const e of state.entries) if (e.binderId && !state.binders.some((b) => b.id === e.binderId)) {
+      e.binderId = ''; e.page = ''; e.slot = '';
+      const p = m.entries.add.concat(m.entries.upd).find((x) => x.id === e.id);
+      if (p) p.o = e; else if (rc.items[e.id]) m.entries.upd.push({ id: e.id, rid: rc.items[e.id].rid, o: e, v: rc.items[e.id].v + 1 });
+    }
+    // Umbenannter Ordner: sichtbare Spalte in SeaTable nachziehen
+    for (const e of state.entries) { const r = rc.items[e.id]; if (r && r.same && r.folder !== binderName(e.binderId) && !m.entries.upd.some((x) => x.id === e.id)) m.entries.upd.push({ id: e.id, rid: r.rid, o: e, v: r.v + 1 }); }
+    const got = m.entries.pulled + m.entries.goneOnline.length + m.binders.pulled + m.binders.goneOnline.length;
+    // Eigene Kopie der zu sendenden Werte: spätere Eingaben gelten dann beim nächsten Abgleich als neu
+    for (const k of ['binders', 'entries']) for (const list of [m[k].add, m[k].upd]) list.forEach((x) => { x.o = JSON.parse(JSON.stringify(x.o)); });
+    const oldB = sync.base;
+    sync.base = { binders: m.binders.base, entries: m.entries.base };
+    // Noch nicht übertragene Löschungen bleiben vorgemerkt, falls die Übertragung abbricht
+    for (const k of ['binders', 'entries']) m[k].del.forEach((x) => { if (oldB[k][x.id]) sync.base[k][x.id] = oldB[k][x.id]; });
+    if (got) countChanges(m.entries.pulled + m.entries.goneOnline.length);
+    pruneSets();
+    await kvSet('state', state); await syncSave();
+    if (got) render();
+    if (net.access.readOnly) { /* nur lesen: nichts senden */ }
+    else {
+      for (const [k, t, r] of [['binders', T_BINDERS, rb], ['entries', T_CARDS, rc]]) {
+        await writeRows(k, t, m[k], sync.base[k], sync.tombs);
+        if (r.doubles.length) await sea('DELETE', 'rows', { table_name: t, row_ids: r.doubles });
+      }
+    }
+    net.notes = [];
+    if (m.entries.conflicts.length) net.notes.push(`Auf zwei Geräten verschieden geändert, hier gilt der Stand dieses Geräts: ${m.entries.conflicts.slice(0, 8).join(', ')}${m.entries.conflicts.length > 8 ? ' …' : ''}. Bitte Anzahl prüfen.`);
+    if (rc.foreign) net.notes.push(`${rc.foreign} Zeilen wurden direkt in SeaTable angelegt. Die App übernimmt sie nicht; neue Karten bitte in der App erfassen.`);
+    if (net.access.readOnly) { const n = pendingCount(); if (n) net.notes.push(`Der Schlüssel erlaubt nur Lesen. ${n} Änderungen auf diesem Gerät werden nicht übertragen.`); }
+    sync.last = new Date().toISOString();
+    ok = true;
+    if (m.entries.later || m.binders.later) planSync(60e3);
+  } catch (err) {
+    console.error(err); net.error = err.message || 'Unbekannter Fehler';
+    if (/Spalte|column|table/i.test(net.error)) net.checked = false;
+    if (err.cancel) throw err;
+  } finally { net.busy = false; await syncSave().catch(() => {}); renderSync(); }
+  if (ok && pendingCount() && !(net.access && net.access.readOnly)) planSync(AUTO_WAIT);
+  return ok;
+}
+function pendingCount() {
+  if (!sync.token) return 0;
+  const b = sync.base || emptyBase(); let n = 0;
+  for (const [list, base] of [[state.entries, b.entries], [state.binders, b.binders]]) {
+    const seen = new Set();
+    for (const x of list) { seen.add(x.id); if (!base[x.id] || base[x.id].j !== stable(x)) n++; }
+    for (const id of Object.keys(base)) if (!seen.has(id)) n++;
+  }
+  return n;
+}
+function planSync(ms) {
+  if (!sync.token || net.guard) return;
+  const gap = sync.last ? Math.max(0, new Date(sync.last).getTime() + AUTO_GAP - Date.now()) : 0;
+  clearTimeout(net.timer);
+  net.timer = setTimeout(() => { net.timer = null; runSync(); }, Math.max(ms, Math.min(gap, AUTO_GAP)));
+}
+function renderSync() {
+  const on = !!sync.token, n = on ? pendingCount() : 0;
+  const time = sync.last ? new Date(sync.last).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  const st = !on ? '' : net.busy ? 'Online: Abgleich läuft …' : net.guard ? 'Online: Rückfrage offen' : net.error ? 'Online: nicht abgeglichen' : n ? `Online: ${n} ${n === 1 ? 'Änderung' : 'Änderungen'} noch nicht übertragen` : time ? 'Online: abgeglichen ' + time : 'Online: verbunden';
+  $('syncLine').textContent = st; $('syncLine').hidden = !on;
+  $('syncOff').hidden = on; $('syncOn').hidden = !on;
+  $('syncState').textContent = st + (on && net.access && net.access.name ? ` · Base „${net.access.name}“` : '');
+  $('syncCalls').textContent = on ? `Zugriffe dieses Geräts in diesem Monat: ${sync.month === today().slice(0, 7) ? sync.calls || 0 : 0} (kostenlos sind 3.000 für alle Geräte zusammen).` : '';
+  $('syncNow').disabled = net.busy;
+  $('storeInfo').textContent = on ? 'Die Sammlung liegt in SeaTable und als Kopie in diesem Browser. Ein Backup als Datei bleibt trotzdem sinnvoll, zum Beispiel gegen versehentliches Löschen.'
+    : 'Die Sammlung liegt nur in diesem Browser auf diesem Gerät. Wird der Browser-Speicher gelöscht oder das Gerät gewechselt, ist sie ohne Backup weg.';
+  const g = net.guard;
+  let html = '';
+  if (g) html = `<div class="box warn"><strong>Rückfrage vor dem Abgleich.</strong><br>${g.side === 'online'
+    ? `Online fehlen ${g.n} Karten${g.b ? ` und ${g.b} Ordner` : ''}, die auf diesem Gerät noch da sind.` : `Auf diesem Gerät fehlen ${g.n} Karten${g.b ? ` und ${g.b} Ordner` : ''}, die online noch da sind.`} Bis zur Antwort wird nichts verändert.
+    <div class="actions"><button class="btn primary" data-action="syncKeep">Behalten und wiederherstellen</button><button class="btn danger" data-action="syncDelete">${g.side === 'online' ? 'Auch hier löschen' : 'Auch online löschen'}</button></div></div>`;
+  else if (on && net.error) html = `<div class="box warn">${esc(net.error)}<div class="actions"><button class="btn" data-action="syncNow">Erneut versuchen</button></div></div>`;
+  else if (on && net.notes.length) html = `<div class="box warn">${net.notes.map(esc).join('<br>')}<div class="actions"><button class="btn" data-action="syncNotesOk">Verstanden</button></div></div>`;
+  $('syncHint').innerHTML = html;
+}
+async function syncConnect() {
+  const token = $('syncToken').value.trim();
+  if (!token) { toast('Bitte den Schlüssel einfügen'); return; }
+  if (net.busy) return;
+  const before = sync;
+  sync = { ...sync, token, last: null }; net.access = null; net.checked = false; net.error = ''; net.notes = []; net.guard = null;
+  $('syncMsg').textContent = 'Verbinde …';
+  try {
+    await login(token);
+    if (sync.uuid !== net.access.uuid) { sync.uuid = ''; sync.base = null; sync.tombs = {}; } // andere Base: keine alten Vergleichsstände verwenden
+    const ok = await runSync({ first: true });
+    if (!ok && !net.guard && net.error && !sync.uuid) throw new Error(net.error);
+    $('syncToken').value = ''; $('syncMsg').textContent = '';
+    if (ok) toast('Verbunden und abgeglichen');
+  } catch (err) {
+    sync = { ...before, token: '' }; net.access = null; net.error = ''; clearTimeout(net.timer);
+    await syncSave().catch(() => {});
+    $('syncMsg').textContent = err.message;
+  }
+  renderSync();
+}
+async function syncDisconnect() {
+  const n = pendingCount();
+  if (!confirm('Verbindung auf diesem Gerät trennen? Die Karten bleiben hier und online erhalten, werden aber nicht mehr abgeglichen.' + (n ? `\n\nAchtung: ${n} Änderungen sind noch nicht übertragen.` : ''))) return;
+  if (net.busy) { toast('Bitte warten, bis der Abgleich fertig ist'); return; }
+  clearTimeout(net.timer);
+  sync.token = ''; net.access = null; net.guard = null; net.error = ''; net.notes = []; net.checked = false;
+  await syncSave(); renderSync(); toast('Verbindung getrennt');
+}
+
+/* ---------- Ereignisse ---------- */
+const actions = {
+  searchName, searchSet, exportJson, exportCsv, refreshPrices, deleteEntry, refreshOne, deleteBinder,
+  pickCard: (el) => pickCard(el.dataset.id, el.dataset.lang),
+  manualCard: () => openEntryForm({ id: uid(), cardId: null, lang: $('sLang').value, name: '', setName: '', number: '', image: '',
+    variant: 'normal', cond: 'NM', qty: 1, binderId: lastPlace.binderId, page: lastPlace.page, slot: '', note: '', manual: null, added: today(), pn: null, ph: null }, true),
+  editEntry: (el) => { const e = state.entries.find((x) => x.id === el.dataset.id); if (e) openEntryForm(e, false); },
+  closeDlg: () => $('dlg').close(),
+  newBinder: () => openBinderForm(null),
+  editBinder: () => openBinderForm(state.binders.find((b) => b.id === ui.binderOpen)),
+  openBinder: (el) => { ui.binderOpen = el.dataset.id; renderBinders(); },
+  closeBinder: () => { ui.binderOpen = null; renderBinders(); },
+  openSet: (el) => { ui.setOpen = el.dataset.key; renderSets(); document.querySelector('main').scrollTop = 0; },
+  closeSet: () => { ui.setOpen = null; renderSets(); },
+  importJson: () => $('importFile').click(),
+  quickFromForm: () => { const id = $('sSet').value; if (!id) { toast('Bitte zuerst ein Set wählen'); return; } openQuick($('sLang').value, id); },
+  quickFromSet: () => { const [lang, ...id] = ui.setOpen.split('|'); openQuick(lang, id.join('|')); },
+  quickAdd: (el) => quickChange(el.dataset.id, el.dataset.kind, 1),
+  quickSub: (el) => quickChange(el.dataset.id, ui.quick.picks.has(el.dataset.id + '|n') ? 'n' : 'r', -1),
+  quickClear: () => { if (!ui.quick.picks.size || confirm('Auswahl wirklich leeren?')) { ui.quick.picks.clear(); renderQuick(); } },
+  quickSave, openTradeList, tradeFile, tradeCopy, syncConnect, syncDisconnect,
+  syncNow: () => { net.notes = []; runSync().then((ok) => { if (ok) toast('Abgeglichen'); }); },
+  syncKeep: () => runSync({ decision: 'keep' }), syncDelete: () => runSync({ decision: 'delete' }),
+  syncNotesOk: () => { net.notes = []; renderSync(); },
+  quickMore: () => { ui.quick.done = null; renderQuick(); $('qInput').focus(); },
+  closeQuick: () => {
+    if (ui.quick.picks.size && !confirm('Die ausgewählten Karten sind noch nicht gespeichert. Verwerfen?')) return;
+    ui.quick = null; renderQuick();
+  }
+};
+document.addEventListener('click', (ev) => {
+  const tabBtn = ev.target.closest('nav button[data-tab]');
+  if (tabBtn) { showTab(tabBtn.dataset.tab); return; }
+  const el = ev.target.closest('[data-action]');
+  if (el && actions[el.dataset.action]) actions[el.dataset.action](el);
+});
+document.addEventListener('error', (ev) => {
+  if (ev.target.tagName === 'IMG') ev.target.style.visibility = 'hidden';
+}, true);
+$('fSearch').addEventListener('input', renderCollection);
+$('fBinder').addEventListener('change', renderCollection);
+$('fSort').addEventListener('change', renderCollection);
+$('fGrade').addEventListener('change', renderCollection);
+$('tSearch').addEventListener('input', renderTrade);
+$('tSort').addEventListener('change', renderTrade);
+$('setGrade').addEventListener('change', async () => { state.settings.gradeFrom = num($('setGrade').value); $('setGrade').value = gradeLimit(); await save(); render(); });
+$('sName').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') searchName(); });
+$('sNum').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') searchSet(); });
+$('sLang').addEventListener('change', async () => { state.settings.lang = $('sLang').value; await save(); fillSets(); });
+$('setOwner').addEventListener('change', async () => { state.settings.owner = $('setOwner').value.trim(); await save(); render(); });
+$('importFile').addEventListener('change', (ev) => { const f = ev.target.files[0]; ev.target.value = ''; if (f) importJson(f); });
+
+function applySettings() {
+  $('sLang').innerHTML = Object.entries(LANGS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  $('sLang').value = LANGS[state.settings.lang] ? state.settings.lang : 'de';
+  $('setGrade').value = gradeLimit();
+  $('setOwner').value = state.settings.owner || '';
+}
+(async function init() {
+  try {
+    const stored = await kvGet('state');
+    if (stored && Array.isArray(stored.entries)) state = { ...state, ...stored, settings: { ...state.settings, ...(stored.settings || {}) } };
+  } catch (err) { console.error(err); toast('Gespeicherte Sammlung konnte nicht gelesen werden'); }
+  try { const s = await kvGet('sync'); if (s) sync = { ...sync, ...s }; } catch (err) { console.error(err); }
+  applySettings(); render(); renderSync();
+  if (TEST) $('testHint').innerHTML = '<div class="box warn"><strong>Testversion.</strong> Eigener Speicher: Deine echte Sammlung ist hier nicht zu sehen und wird nicht verändert.</div>';
+  if (sync.token) runSync();
+  document.addEventListener('visibilitychange', () => {
+    if (!sync.token) return;
+    if (document.hidden) { if (net.timer) runSync(); }
+    else if (!sync.last || Date.now() - new Date(sync.last).getTime() > 600e3) runSync();
+  });
+  window.addEventListener('online', () => { if (sync.token && net.error) runSync(); });
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if (!TEST && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
