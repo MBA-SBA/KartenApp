@@ -104,9 +104,12 @@ details.box summary{font-weight:700;cursor:pointer;min-height:32px}
 <header>
   <h1>Kartenordner</h1>
   <p id="summary">–</p>
+  <p id="syncLine" hidden></p>
 </header>
 
 <main>
+  <div id="testHint"></div>
+  <div id="syncHint"></div>
   <div id="backupHint"></div>
   <!-- Sammlung -->
   <section id="tab-sammlung">
@@ -217,7 +220,24 @@ details.box summary{font-weight:700;cursor:pointer;min-height:32px}
         <button class="btn" data-action="exportCsv">Tabelle für Excel (CSV)</button>
       </div>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
-      <p class="muted">Die Sammlung liegt nur in diesem Browser auf diesem Gerät. Wird der Browser-Speicher gelöscht oder das Gerät gewechselt, ist sie ohne Backup weg.</p>
+      <p class="muted" id="storeInfo"></p>
+    </div>
+    <div class="box">
+      <h2 style="margin-top:0">Online-Speicherung (SeaTable)</h2>
+      <div id="syncOff">
+        <p class="muted">Freiwillig. Die Sammlung wird dann in deiner SeaTable-Base gespeichert und ist auf jedem Gerät verfügbar, auf dem du denselben Schlüssel einträgst. Den Schlüssel erzeugst du in SeaTable: neue, leere Base anlegen, auf der Startseite das Menü dieser Base öffnen, unter „Erweitert“ den Punkt „API-Token“ wählen und einen Token mit Lese- und Schreibrecht anlegen.</p>
+        <label for="syncToken">Schlüssel (API-Token der Base)</label>
+        <input id="syncToken" type="password" autocomplete="off" spellcheck="false">
+        <div class="actions"><button class="btn primary" data-action="syncConnect">Verbinden</button></div>
+        <p class="muted" id="syncMsg" role="status"></p>
+        <p class="muted">Der Schlüssel bleibt in diesem Browser und steht nicht im Backup. Wer ihn hat, kann diese eine Base öffnen und ändern. In SeaTable lässt er sich jederzeit löschen.</p>
+      </div>
+      <div id="syncOn" hidden>
+        <p id="syncState"></p>
+        <div class="actions"><button class="btn primary" id="syncNow" data-action="syncNow">Jetzt abgleichen</button><button class="btn" data-action="syncDisconnect">Verbindung trennen</button></div>
+        <p class="muted">Der Abgleich läuft beim Öffnen und kurz nach Änderungen von selbst. In SeaTable kannst du Anzahl, Zustand, Eigener Wert und Notiz auch direkt ändern. Andere Spalten bitte nur in der App ändern.</p>
+        <p class="muted" id="syncCalls"></p>
+      </div>
     </div>
     <div class="box">
       <h2 style="margin-top:0">Preise</h2>
@@ -251,6 +271,8 @@ details.box summary{font-weight:700;cursor:pointer;min-height:32px}
 <script>
 'use strict';
 const API = 'https://api.tcgdex.net/v2';
+// Testseite unter …/test/: eigener Speicher, die echte Sammlung bleibt unberührt
+const TEST = /\/test\//.test(location.pathname);
 // Kürzel, Bezeichnung, grober Abwertungsfaktor gegenüber dem Richtwert (eigene Annahme, keine Marktdaten)
 const CONDITIONS = [
   ['NM', 'Near Mint – fast wie neu', 1],
@@ -307,7 +329,7 @@ let dbPromise;
 function db() {
   if (!dbPromise) {
     dbPromise = new Promise((res, rej) => {
-      const r = indexedDB.open('kartenordner', 1);
+      const r = indexedDB.open(TEST ? 'kartenordner-test' : 'kartenordner', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('kv');
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
@@ -335,6 +357,7 @@ async function kvSet(key, value) {
 async function save() {
   try { await kvSet('state', state); }
   catch (err) { console.error(err); toast('Speichern fehlgeschlagen – bitte Backup prüfen'); }
+  if (sync.token) { if (pendingCount()) planSync(AUTO_WAIT); renderSync(); }
 }
 
 /* ---------- Werte ---------- */
@@ -1395,7 +1418,7 @@ function download(name, text, type) {
 }
 function fileStem() {
   const o = (state.settings.owner || '').replace(/[^\wäöüÄÖÜß-]+/g, '_');
-  return 'kartenordner' + (o ? '-' + o : '') + '-' + today();
+  return (TEST ? 'TEST-' : '') + 'kartenordner' + (o ? '-' + o : '') + '-' + today();
 }
 async function exportJson() {
   state.settings.lastBackup = new Date().toISOString();
@@ -1439,6 +1462,333 @@ async function refreshPrices() {
   $('priceProgress').textContent = `Fertig: ${ok} aktualisiert` + (fail ? `, ${fail} fehlgeschlagen.` : '.');
 }
 
+/* ---------- Online-Speicherung (SeaTable) ----------
+   Gearbeitet wird immer auf der lokalen Kopie. Der Abgleich vergleicht je Eintrag drei Stände:
+   lokal, online und den zuletzt gemeinsam gespeicherten (sync.base). Der Schlüssel liegt nur in
+   diesem Browser unter "sync", nie im Backup und nie im Code. */
+const SEA = 'https://cloud.seatable.io';
+const T_CARDS = 'Karten', T_BINDERS = 'Ordner';
+const CARD_COLS = [['Name', 'text'], ['Set', 'text'], ['Nummer', 'text'], ['Sprache', 'text'], ['Variante', 'text'], ['Zustand', 'text'], ['Anzahl', 'number'],
+  ['Ordner', 'text'], ['Seite', 'number'], ['Fach', 'number'], ['Wert je Karte', 'number'], ['Eigener Wert', 'number'], ['Erfasst am', 'text'], ['Notiz', 'text'],
+  ['Promo', 'text'], ['App-ID', 'text'], ['App-Daten', 'text']];
+const BINDER_COLS = [['Name', 'text'], ['Fächer je Seite', 'number'], ['Fächer gesamt', 'number'], ['App-ID', 'text'], ['App-Daten', 'text']];
+const AUTO_WAIT = 45e3, AUTO_GAP = 180e3, STALE_MS = 600e3;
+let sync = { token: '', uuid: '', base: null, tombs: {}, last: null, calls: 0, month: '' };
+const net = { busy: false, checked: false, timer: null, error: '', guard: null, access: null, notes: [] };
+
+function stable(o) {
+  if (Array.isArray(o)) return '[' + o.map((x) => stable(x === undefined ? null : x)).join(',') + ']';
+  if (o && typeof o === 'object') return '{' + Object.keys(o).sort().filter((k) => o[k] !== undefined).map((k) => JSON.stringify(k) + ':' + stable(o[k])).join(',') + '}';
+  return JSON.stringify(o);
+}
+function syncSave() { return kvSet('sync', sync); }
+function emptyBase() { return { entries: {}, binders: {} }; }
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function seaFetch(path, opt, isRetry) {
+  const month = today().slice(0, 7);
+  if (sync.month !== month) { sync.month = month; sync.calls = 0; }
+  let res;
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 40e3);
+  try { res = await fetch(SEA + path, { ...opt, signal: ctl.signal }); }
+  catch (err) { throw new Error('Keine Verbindung zu SeaTable. Die Änderungen bleiben hier gespeichert und werden später übertragen.'); }
+  finally { clearTimeout(tm); }
+  if (res.status === 429) {
+    if (!isRetry) { await wait(5000); return seaFetch(path, opt, true); }
+    throw new Error('SeaTable meldet: zu viele Zugriffe. Entweder kurz warten, oder das Monatskontingent ist verbraucht.');
+  }
+  const text = await res.text();
+  let data = {}; try { data = text ? JSON.parse(text) : {}; } catch (err) { /* keine JSON-Antwort */ }
+  if (!res.ok) { const e = new Error(`SeaTable-Fehler ${res.status}: ${data.error_message || data.error_msg || data.detail || text.slice(0, 120) || 'ohne Text'}`); e.status = res.status; throw e; }
+  return data;
+}
+async function login(token) {
+  let d;
+  try { d = await seaFetch('/api/v2.1/dtable/app-access-token/', { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } }); }
+  catch (err) { if (err.status === 401 || err.status === 403) throw new Error('SeaTable lehnt den Schlüssel ab. Bitte prüfen, ob er vollständig kopiert wurde und noch gültig ist.'); throw err; }
+  if (!d.access_token || !d.dtable_uuid) throw new Error('Unerwartete Antwort von SeaTable bei der Anmeldung.');
+  let perm = 'rw';
+  try { perm = JSON.parse(atob(d.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).permission || 'rw'; } catch (err) { /* unbekannt: Schreiben versuchen */ }
+  net.access = { jwt: d.access_token, uuid: d.dtable_uuid, name: d.dtable_name || '', readOnly: perm === 'r', until: Date.now() + 2 * 864e5 };
+}
+async function sea(method, path, body, query) {
+  for (let t = 0; ; t++) {
+    if (!net.access || net.access.until < Date.now()) await login(sync.token);
+    sync.calls = (sync.calls || 0) + 1;
+    try {
+      return await seaFetch(`/api-gateway/api/v2/dtables/${net.access.uuid}/${path}/` + (query ? '?' + new URLSearchParams(query) : ''), {
+        method, headers: { Authorization: 'Bearer ' + net.access.jwt, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {}) });
+    } catch (err) {
+      if (err.status === 401 && t === 0) { net.access = null; continue; }
+      throw err;
+    }
+  }
+}
+// Tabellen und Spalten anlegen bzw. prüfen (SeaTable verschluckt unbekannte Spalten ohne Fehlermeldung)
+async function ensureTables() {
+  const meta = await sea('GET', 'metadata');
+  const tables = (meta.metadata && meta.metadata.tables) || [];
+  for (const [name, cols] of [[T_CARDS, CARD_COLS], [T_BINDERS, BINDER_COLS]]) {
+    const t = tables.find((x) => x.name === name);
+    const missing = t ? cols.filter(([c]) => !(t.columns || []).some((x) => x.name === c)) : cols;
+    if (!missing.length) continue;
+    if (net.access.readOnly) throw new Error(`In SeaTable fehlt die Tabelle „${name}“ oder eine ihrer Spalten. Mit einem Nur-Lese-Schlüssel kann die App sie nicht anlegen.`);
+    if (!t) await sea('POST', 'tables', { table_name: name, lang: 'de', columns: cols.map(([c, type]) => ({ column_name: c, column_type: type })) });
+    else for (const [c, type] of missing) await sea('POST', 'columns', { table_name: name, column_name: c, column_type: type });
+  }
+  net.checked = true;
+}
+async function readRows(table) {
+  const out = [];
+  for (let start = 0; ; start += 1000) {
+    const d = await sea('GET', 'rows', null, { table_name: table, start, limit: 1000, convert_keys: 'true' });
+    if (!Array.isArray(d.rows)) throw new Error('Unerwartete Antwort von SeaTable beim Lesen.');
+    out.push(...d.rows);
+    if (d.rows.length < 1000) return out;
+  }
+}
+const round2 = (n) => n === null ? null : Math.round(n * 100) / 100;
+const orNull = (v) => v === '' || v === undefined ? null : v;
+function rowOf(kind, o, rev) {
+  const data = JSON.stringify({ v: rev, d: o });
+  if (kind === 'binders') return { Name: o.name, 'Fächer je Seite': orNull(o.pockets), 'Fächer gesamt': orNull(o.size), 'App-ID': o.id, 'App-Daten': data };
+  return { Name: o.name, Set: o.setName || '', Nummer: String(o.number ?? ''), Sprache: LANGS[o.lang] || o.lang, Variante: VARIANTS[o.variant] || o.variant, Zustand: o.cond, Anzahl: o.qty || 1,
+    Ordner: binderName(o.binderId), Seite: orNull(o.page), Fach: orNull(o.slot), 'Wert je Karte': round2(unitValue(o)), 'Eigener Wert': orNull(o.manual), 'Erfasst am': o.added || '', Notiz: o.note || '',
+    Promo: isBack(o) ? 'ja' : '', 'App-ID': o.id, 'App-Daten': data };
+}
+// Online-Zeilen einlesen; in SeaTable von Hand geänderte Werte (Anzahl, Zustand, Eigener Wert, Notiz) übernehmen
+function parseRows(kind, rows) {
+  const items = {}, doubles = []; let foreign = 0, broken = 0;
+  for (const r of rows) {
+    const id = r['App-ID'];
+    if (!id) { if (r.Name) foreign++; continue; }
+    if (items[id]) { doubles.push(r._id); continue; }
+    let p; try { p = JSON.parse(r['App-Daten']); } catch (err) { p = null; }
+    if (!p || !p.d || p.d.id !== id) { broken++; items[id] = { rid: r._id, broken: true }; continue; }
+    const o = p.d; let hand = false;
+    if (kind === 'entries') {
+      const set = (k, v) => { if (o[k] !== v) { o[k] = v; hand = true; } };
+      const q = num(r.Anzahl), m = num(r['Eigener Wert']), c = String(r.Zustand || '').trim().toUpperCase(), n = String(r.Notiz || '').trim();
+      if (q !== null && q >= 1) set('qty', Math.floor(q));
+      if (m !== null && m >= 0) set('manual', m);
+      if (CONDITIONS.some((x) => x[0] === c)) set('cond', c);
+      if (n && n !== String(o.note || '').trim()) set('note', n);
+    }
+    items[id] = { rid: r._id, o, v: p.v || 0, hand, folder: r.Ordner || '' };
+  }
+  return { items, doubles, foreign, broken };
+}
+// Drei-Wege-Vergleich. Liefert neuen lokalen Stand und die nötigen Online-Änderungen, ändert selbst nichts.
+function mergeKind(kind, locals, remote, base, tombs) {
+  const L = {}, out = { list: [], add: [], upd: [], del: [], base: {}, pulled: 0, goneHere: [], goneOnline: [], conflicts: [] };
+  locals.forEach((x) => { L[x.id] = x; });
+  const now = Date.now(), nameOf = (o) => o.name || 'ohne Name';
+  const push = (o, r, b) => {
+    const v = Math.max((r && r.v) || 0, (b && b.v) || 0, (tombs[o.id] && tombs[o.id].v) || 0) + 1;
+    (r ? out.upd : out.add).push({ id: o.id, rid: r && r.rid, o, v });
+  };
+  const ids = [...new Set([...locals.map((x) => x.id), ...Object.keys(remote), ...Object.keys(base)])];
+  for (const id of ids) {
+    const l = L[id], b = base[id]; let r = remote[id];
+    const lj = l && stable(l), bj = b && b.j, fresh = b && now - (b.t || 0) < STALE_MS;
+    if (r && r.broken) { // unlesbare Zeile: nie als gelöscht werten, aus der lokalen Kopie reparieren
+      if (l) { out.list.push(l); push(l, r, b); } else if (b) out.base[id] = b;
+      continue;
+    }
+    // Liefert SeaTable kurz nach dem Schreiben noch den alten Stand, gilt der zuletzt übertragene
+    if (b && fresh && (!r || r.v < b.v)) r = { rid: r && r.rid, o: JSON.parse(bj), v: b.v, folder: null, lag: true };
+    if (!b && !l && r && tombs[id] && now - tombs[id].t < STALE_MS && r.v <= tombs[id].v) { out.del.push({ id, rid: r.rid, v: r.v }); continue; }
+    const rj = r && stable(r.o);
+    if (!l && !r) continue;
+    if (l && r) {
+      if (lj === rj) { out.list.push(l); out.base[id] = { j: lj, v: r.v, t: (b && b.t) || 0 }; if (r.hand) push(l, r, b); else if (!r.lag && kind === 'entries') r.same = true; continue; }
+      if (b && lj === bj) { out.list.push(r.o); out.pulled++; if (r.hand) push(r.o, r, b); out.base[id] = { j: rj, v: r.v, t: 0 }; continue; }
+      if (r.lag && !r.rid) { out.list.push(l); out.base[id] = b; out.later = true; continue; } // Zeile noch nicht sichtbar: beim nächsten Mal
+      if (b && rj === bj) { out.list.push(l); out.base[id] = b; push(l, r, b); continue; }
+      // beide geändert: feldweise zusammenführen, bei demselben Feld gilt dieses Gerät
+      const bo = b ? JSON.parse(bj) : {}, m = {}; let clash = false;
+      for (const k of new Set([...Object.keys(l), ...Object.keys(r.o)])) {
+        const a = stable(l[k]), c = stable(r.o[k]), z = stable(bo[k]);
+        const v = a === z ? r.o[k] : l[k];
+        if (a !== z && c !== z && a !== c) clash = true;
+        if (v !== undefined) m[k] = v;
+      }
+      if (clash) out.conflicts.push(nameOf(m));
+      out.list.push(m); out.pulled++; out.base[id] = { j: rj, v: r.v, t: 0 }; push(m, r, b);
+    } else if (l) {
+      if (!b) { out.list.push(l); push(l, null, null); }                                   // hier neu
+      else if (lj === bj) out.goneOnline.push(l);                                          // online gelöscht
+      else { out.list.push(l); push(l, null, b); }                                         // online gelöscht, hier geändert: behalten
+    } else {
+      if (!b) { out.list.push(r.o); out.pulled++; out.base[id] = { j: rj, v: r.v, t: 0 }; if (r.hand) push(r.o, r, b); } // online neu
+      else if (rj === bj) { out.goneHere.push(nameOf(r.o)); if (r.rid) out.del.push({ id, rid: r.rid }); else { out.base[id] = b; out.later = true; } }
+      else { out.list.push(r.o); out.pulled++; out.base[id] = { j: rj, v: r.v, t: 0 }; if (r.hand) push(r.o, r, b); } // hier gelöscht, online geändert: behalten
+    }
+  }
+  return out;
+}
+const tooMany = (n, total) => n > 5 && n > total * 0.2;
+function guardFor(m) {
+  const online = m.entries.goneOnline.length, here = m.entries.goneHere.length;
+  const bOnline = m.binders.goneOnline.length, bHere = m.binders.goneHere.length;
+  const nB = Object.keys(sync.base.entries).length;
+  if (tooMany(online, nB) || (online && online === nB && nB > 1) || (bOnline && bOnline === state.binders.length && nB > 5)) return { side: 'online', n: online, b: bOnline };
+  if (tooMany(here, nB) || (here && here === nB && nB > 1)) return { side: 'here', n: here, b: bHere };
+  return null;
+}
+async function writeRows(kind, table, m, base, tombs) {
+  const chunk = async (list, fn) => { for (let i = 0; i < list.length; i += 500) { await fn(list.slice(i, i + 500)); await syncSave(); } };
+  const done = (part) => part.forEach((x) => { base[x.id] = { j: stable(x.o), v: x.v, t: Date.now() }; });
+  await chunk(m.add, async (p) => { await sea('POST', 'rows', { table_name: table, rows: p.map((x) => rowOf(kind, x.o, x.v)) }); done(p); });
+  await chunk(m.upd, async (p) => { await sea('PUT', 'rows', { table_name: table, updates: p.map((x) => ({ row_id: x.rid, row: rowOf(kind, x.o, x.v) })) }); done(p); });
+  await chunk(m.del, async (p) => { await sea('DELETE', 'rows', { table_name: table, row_ids: p.map((x) => x.rid) }); p.forEach((x) => { tombs[x.id] = { t: Date.now(), v: base[x.id] ? base[x.id].v : x.v || 0 }; delete base[x.id]; }); });
+}
+const editing = () => $('dlg').open || (ui.quick && (ui.quick.busy || false));
+// decision: Antwort auf die Rückfrage bei vielen Löschungen ('delete' oder 'keep')
+async function runSync(opt = {}) {
+  if (!sync.token || net.busy) return false;
+  if (net.guard && !opt.decision) return false;
+  clearTimeout(net.timer); net.timer = null;
+  net.busy = true; net.error = ''; renderSync();
+  let ok = false;
+  try {
+    if (!net.access || net.access.until < Date.now()) await login(sync.token);
+    if (sync.uuid && sync.uuid !== net.access.uuid) throw new Error('Der Schlüssel gehört zu einer anderen SeaTable-Base. Bitte trennen und neu verbinden.');
+    if (!net.checked) await ensureTables();
+    const rb = parseRows('binders', await readRows(T_BINDERS)), rc = parseRows('entries', await readRows(T_CARDS));
+    if (opt.first) {
+      const mine = state.entries.length, theirs = Object.keys(rc.items).length;
+      const common = state.entries.filter((e) => rc.items[e.id]).length;
+      if (mine && theirs && !confirm(`Online liegen ${theirs} Karten in „${net.access.name}“, auf diesem Gerät ${mine}. Davon sind ${common} dieselben Einträge.\n\nBeide Bestände zusammenführen? Bei „Abbrechen“ wird nichts verändert.`)) { const e = new Error('Abgebrochen. Es wurde nichts verändert.'); e.cancel = true; throw e; }
+      sync.uuid = net.access.uuid;
+    }
+    if (editing()) { net.busy = false; planSync(15e3); renderSync(); return false; }
+    // Ab hier bis zum lokalen Speichern keine Unterbrechung, damit keine Eingabe dazwischenkommt
+    sync.base = sync.base || emptyBase(); sync.tombs = sync.tombs || {};
+    for (const k of Object.keys(sync.tombs)) if (Date.now() - sync.tombs[k].t > STALE_MS) delete sync.tombs[k];
+    const calc = () => ({ binders: mergeKind('binders', state.binders, rb.items, sync.base.binders, sync.tombs), entries: mergeKind('entries', state.entries, rc.items, sync.base.entries, sync.tombs) });
+    let m = calc();
+    const g = guardFor(m);
+    if (g && !opt.decision) { net.guard = g; net.busy = false; renderSync(); return false; }
+    if (opt.decision === 'keep') {
+      sync.tombs = {};
+      for (const k of ['binders', 'entries']) {
+        const here = new Set((k === 'entries' ? state.entries : state.binders).map((x) => x.id));
+        const items = k === 'entries' ? rc.items : rb.items;
+        for (const id of Object.keys(sync.base[k])) if (here.has(id) !== !!items[id]) delete sync.base[k][id];
+      }
+      m = calc();
+    }
+    net.guard = null;
+    state.binders = m.binders.list; state.entries = m.entries.list;
+    // Karten, deren Ordner es nicht mehr gibt, verlieren wie beim normalen Löschen ihren Platz
+    for (const e of state.entries) if (e.binderId && !state.binders.some((b) => b.id === e.binderId)) {
+      e.binderId = ''; e.page = ''; e.slot = '';
+      const p = m.entries.add.concat(m.entries.upd).find((x) => x.id === e.id);
+      if (p) p.o = e; else if (rc.items[e.id]) m.entries.upd.push({ id: e.id, rid: rc.items[e.id].rid, o: e, v: rc.items[e.id].v + 1 });
+    }
+    // Umbenannter Ordner: sichtbare Spalte in SeaTable nachziehen
+    for (const e of state.entries) { const r = rc.items[e.id]; if (r && r.same && r.folder !== binderName(e.binderId) && !m.entries.upd.some((x) => x.id === e.id)) m.entries.upd.push({ id: e.id, rid: r.rid, o: e, v: r.v + 1 }); }
+    const got = m.entries.pulled + m.entries.goneOnline.length + m.binders.pulled + m.binders.goneOnline.length;
+    // Eigene Kopie der zu sendenden Werte: spätere Eingaben gelten dann beim nächsten Abgleich als neu
+    for (const k of ['binders', 'entries']) for (const list of [m[k].add, m[k].upd]) list.forEach((x) => { x.o = JSON.parse(JSON.stringify(x.o)); });
+    const oldB = sync.base;
+    sync.base = { binders: m.binders.base, entries: m.entries.base };
+    // Noch nicht übertragene Löschungen bleiben vorgemerkt, falls die Übertragung abbricht
+    for (const k of ['binders', 'entries']) m[k].del.forEach((x) => { if (oldB[k][x.id]) sync.base[k][x.id] = oldB[k][x.id]; });
+    if (got) countChanges(m.entries.pulled + m.entries.goneOnline.length);
+    pruneSets();
+    await kvSet('state', state); await syncSave();
+    if (got) render();
+    if (net.access.readOnly) { /* nur lesen: nichts senden */ }
+    else {
+      for (const [k, t, r] of [['binders', T_BINDERS, rb], ['entries', T_CARDS, rc]]) {
+        await writeRows(k, t, m[k], sync.base[k], sync.tombs);
+        if (r.doubles.length) await sea('DELETE', 'rows', { table_name: t, row_ids: r.doubles });
+      }
+    }
+    net.notes = [];
+    if (m.entries.conflicts.length) net.notes.push(`Auf zwei Geräten verschieden geändert, hier gilt der Stand dieses Geräts: ${m.entries.conflicts.slice(0, 8).join(', ')}${m.entries.conflicts.length > 8 ? ' …' : ''}. Bitte Anzahl prüfen.`);
+    if (rc.foreign) net.notes.push(`${rc.foreign} Zeilen wurden direkt in SeaTable angelegt. Die App übernimmt sie nicht; neue Karten bitte in der App erfassen.`);
+    if (net.access.readOnly) { const n = pendingCount(); if (n) net.notes.push(`Der Schlüssel erlaubt nur Lesen. ${n} Änderungen auf diesem Gerät werden nicht übertragen.`); }
+    sync.last = new Date().toISOString();
+    ok = true;
+    if (m.entries.later || m.binders.later) planSync(60e3);
+  } catch (err) {
+    console.error(err); net.error = err.message || 'Unbekannter Fehler';
+    if (/Spalte|column|table/i.test(net.error)) net.checked = false;
+    if (err.cancel) throw err;
+  } finally { net.busy = false; await syncSave().catch(() => {}); renderSync(); }
+  if (ok && pendingCount() && !(net.access && net.access.readOnly)) planSync(AUTO_WAIT);
+  return ok;
+}
+function pendingCount() {
+  if (!sync.token) return 0;
+  const b = sync.base || emptyBase(); let n = 0;
+  for (const [list, base] of [[state.entries, b.entries], [state.binders, b.binders]]) {
+    const seen = new Set();
+    for (const x of list) { seen.add(x.id); if (!base[x.id] || base[x.id].j !== stable(x)) n++; }
+    for (const id of Object.keys(base)) if (!seen.has(id)) n++;
+  }
+  return n;
+}
+function planSync(ms) {
+  if (!sync.token || net.guard) return;
+  const gap = sync.last ? Math.max(0, new Date(sync.last).getTime() + AUTO_GAP - Date.now()) : 0;
+  clearTimeout(net.timer);
+  net.timer = setTimeout(() => { net.timer = null; runSync(); }, Math.max(ms, Math.min(gap, AUTO_GAP)));
+}
+function renderSync() {
+  const on = !!sync.token, n = on ? pendingCount() : 0;
+  const time = sync.last ? new Date(sync.last).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  const st = !on ? '' : net.busy ? 'Online: Abgleich läuft …' : net.guard ? 'Online: Rückfrage offen' : net.error ? 'Online: nicht abgeglichen' : n ? `Online: ${n} ${n === 1 ? 'Änderung' : 'Änderungen'} noch nicht übertragen` : time ? 'Online: abgeglichen ' + time : 'Online: verbunden';
+  $('syncLine').textContent = st; $('syncLine').hidden = !on;
+  $('syncOff').hidden = on; $('syncOn').hidden = !on;
+  $('syncState').textContent = st + (on && net.access && net.access.name ? ` · Base „${net.access.name}“` : '');
+  $('syncCalls').textContent = on ? `Zugriffe dieses Geräts in diesem Monat: ${sync.month === today().slice(0, 7) ? sync.calls || 0 : 0} (kostenlos sind 3.000 für alle Geräte zusammen).` : '';
+  $('syncNow').disabled = net.busy;
+  $('storeInfo').textContent = on ? 'Die Sammlung liegt in SeaTable und als Kopie in diesem Browser. Ein Backup als Datei bleibt trotzdem sinnvoll, zum Beispiel gegen versehentliches Löschen.'
+    : 'Die Sammlung liegt nur in diesem Browser auf diesem Gerät. Wird der Browser-Speicher gelöscht oder das Gerät gewechselt, ist sie ohne Backup weg.';
+  const g = net.guard;
+  let html = '';
+  if (g) html = `<div class="box warn"><strong>Rückfrage vor dem Abgleich.</strong><br>${g.side === 'online'
+    ? `Online fehlen ${g.n} Karten${g.b ? ` und ${g.b} Ordner` : ''}, die auf diesem Gerät noch da sind.` : `Auf diesem Gerät fehlen ${g.n} Karten${g.b ? ` und ${g.b} Ordner` : ''}, die online noch da sind.`} Bis zur Antwort wird nichts verändert.
+    <div class="actions"><button class="btn primary" data-action="syncKeep">Behalten und wiederherstellen</button><button class="btn danger" data-action="syncDelete">${g.side === 'online' ? 'Auch hier löschen' : 'Auch online löschen'}</button></div></div>`;
+  else if (on && net.error) html = `<div class="box warn">${esc(net.error)}<div class="actions"><button class="btn" data-action="syncNow">Erneut versuchen</button></div></div>`;
+  else if (on && net.notes.length) html = `<div class="box warn">${net.notes.map(esc).join('<br>')}<div class="actions"><button class="btn" data-action="syncNotesOk">Verstanden</button></div></div>`;
+  $('syncHint').innerHTML = html;
+}
+async function syncConnect() {
+  const token = $('syncToken').value.trim();
+  if (!token) { toast('Bitte den Schlüssel einfügen'); return; }
+  if (net.busy) return;
+  const before = sync;
+  sync = { ...sync, token, last: null }; net.access = null; net.checked = false; net.error = ''; net.notes = []; net.guard = null;
+  $('syncMsg').textContent = 'Verbinde …';
+  try {
+    await login(token);
+    if (sync.uuid !== net.access.uuid) { sync.uuid = ''; sync.base = null; sync.tombs = {}; } // andere Base: keine alten Vergleichsstände verwenden
+    const ok = await runSync({ first: true });
+    if (!ok && !net.guard && net.error && !sync.uuid) throw new Error(net.error);
+    $('syncToken').value = ''; $('syncMsg').textContent = '';
+    if (ok) toast('Verbunden und abgeglichen');
+  } catch (err) {
+    sync = { ...before, token: '' }; net.access = null; net.error = ''; clearTimeout(net.timer);
+    await syncSave().catch(() => {});
+    $('syncMsg').textContent = err.message;
+  }
+  renderSync();
+}
+async function syncDisconnect() {
+  const n = pendingCount();
+  if (!confirm('Verbindung auf diesem Gerät trennen? Die Karten bleiben hier und online erhalten, werden aber nicht mehr abgeglichen.' + (n ? `\n\nAchtung: ${n} Änderungen sind noch nicht übertragen.` : ''))) return;
+  if (net.busy) { toast('Bitte warten, bis der Abgleich fertig ist'); return; }
+  clearTimeout(net.timer);
+  sync.token = ''; net.access = null; net.guard = null; net.error = ''; net.notes = []; net.checked = false;
+  await syncSave(); renderSync(); toast('Verbindung getrennt');
+}
+
 /* ---------- Ereignisse ---------- */
 const actions = {
   searchName, searchSet, exportJson, exportCsv, refreshPrices, deleteEntry, refreshOne, deleteBinder,
@@ -1459,7 +1809,10 @@ const actions = {
   quickAdd: (el) => quickChange(el.dataset.id, el.dataset.kind, 1),
   quickSub: (el) => quickChange(el.dataset.id, ui.quick.picks.has(el.dataset.id + '|n') ? 'n' : 'r', -1),
   quickClear: () => { if (!ui.quick.picks.size || confirm('Auswahl wirklich leeren?')) { ui.quick.picks.clear(); renderQuick(); } },
-  quickSave, openTradeList, tradeFile, tradeCopy,
+  quickSave, openTradeList, tradeFile, tradeCopy, syncConnect, syncDisconnect,
+  syncNow: () => { net.notes = []; runSync().then((ok) => { if (ok) toast('Abgeglichen'); }); },
+  syncKeep: () => runSync({ decision: 'keep' }), syncDelete: () => runSync({ decision: 'delete' }),
+  syncNotesOk: () => { net.notes = []; renderSync(); },
   quickMore: () => { ui.quick.done = null; renderQuick(); $('qInput').focus(); },
   closeQuick: () => {
     if (ui.quick.picks.size && !confirm('Die ausgewählten Karten sind noch nicht gespeichert. Verwerfen?')) return;
@@ -1499,9 +1852,18 @@ function applySettings() {
     const stored = await kvGet('state');
     if (stored && Array.isArray(stored.entries)) state = { ...state, ...stored, settings: { ...state.settings, ...(stored.settings || {}) } };
   } catch (err) { console.error(err); toast('Gespeicherte Sammlung konnte nicht gelesen werden'); }
-  applySettings(); render();
+  try { const s = await kvGet('sync'); if (s) sync = { ...sync, ...s }; } catch (err) { console.error(err); }
+  applySettings(); render(); renderSync();
+  if (TEST) $('testHint').innerHTML = '<div class="box warn"><strong>Testversion.</strong> Eigener Speicher: Deine echte Sammlung ist hier nicht zu sehen und wird nicht verändert.</div>';
+  if (sync.token) runSync();
+  document.addEventListener('visibilitychange', () => {
+    if (!sync.token) return;
+    if (document.hidden) { if (net.timer) runSync(); }
+    else if (!sync.last || Date.now() - new Date(sync.last).getTime() > 600e3) runSync();
+  });
+  window.addEventListener('online', () => { if (sync.token && net.error) runSync(); });
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (!TEST && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
 </body>
